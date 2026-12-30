@@ -9,8 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # A hosting service gives one address for the whole database. It replaces the db_ fields.
-    hosted_database: str = Field("", validation_alias="DATABASE_URL")
+    # Address of the hosted demo database. Only demo mode uses it: real data and tests stay on the db_ fields.
+    hosted_address: str = Field("", validation_alias="DATABASE_URL")
     db_password: str = ""
     db_host: str = "127.0.0.1"
     db_port: int = 5435
@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_tls: bool = False
     mail_from: str = "Pulso <surveys@example.com>"
+
+    @property
+    def hosted_database(self) -> str:
+        return self.hosted_address if self.demo_mode else ""
 
     @property
     def database(self) -> str:
