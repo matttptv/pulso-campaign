@@ -3,24 +3,16 @@
 import re
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import select
 
-from app.core.db import engine, open_session
+from app.core.area import LIFE
+from app.core.db import open_session
 from app.core.security import link_token
 from app.main import app
-from app.models import Answer, Base, Campaign, Group, Invitation, Response, User
+from app.models import Answer, Campaign, Group, Invitation, Response, User
 from app.services import accounts, mailer, visits
 from tests.conftest import Browser
-from tests.helpers import draft
-
-
-def exists(area: str) -> bool:
-    with engine().connect() as connection:
-        return connection.scalar(select(func.to_regnamespace(area))) is not None
-
-
-def snapshot(db) -> dict[str, int]:
-    return {table.name: db.scalar(select(func.count()).select_from(table)) for table in Base.metadata.sorted_tables}
+from tests.helpers import draft, exists, snapshot
 
 
 def test_visitors_work_in_separate_copies(tour, db):
@@ -87,17 +79,16 @@ def test_copies_end(tour, monkeypatch):
     assert page.url.path == "/login" and "Your test copy has ended" in page.text
     assert tour.get(f"/r/{area}.anything").status_code == 404
     old = other.area
-    monkeypatch.setattr("app.core.area.LIFE", -1)
+    monkeypatch.setitem(LIFE, "visit", -1)
     assert other.get("/campaigns").url.path == "/login"
-    monkeypatch.setattr(visits, "LIFE", -1)
     visits.create()
     assert not exists(old)
 
 
 def test_copies_are_limited(tour, monkeypatch):
-    monkeypatch.setattr(visits, "MAX_AREAS", 1)
+    monkeypatch.setitem(visits.MAX_AREAS, "visit", 1)
     assert "Too many people" in Browser(app).post("/demo").text
-    monkeypatch.setattr(visits, "BUSY_AFTER", -1)
+    monkeypatch.setitem(visits.BUSY_AFTER, "visit", -1)
     first = tour.area
     Browser(app).start_demo()
     assert not exists(first)

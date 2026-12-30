@@ -3,7 +3,7 @@
 {% block content %}
 <h1>{{ t("Settings") }}</h1>
 <div class="grade espaco">
-{% if demo %}<section class="c c4"><h2>{{ t("Your test copy") }}</h2><p class="soft">{{ t("Nobody else can see or change it. It is erased after 3 hours, or now if you prefer.") }}</p>
+{% if user.role == "visitor" %}<section class="c c4"><h2>{{ t("Your test copy") }}</h2><p class="soft">{{ t("Nobody else can see or change it. It is erased after 3 hours, or now if you prefer.") }}</p>
 <form method="post" action="/logout" class="espaco"><button class="b perigo">{{ ui.icon("trash") }}{{ t("Erase and leave") }}</button></form></section>
 {% else %}<section class="c c4"><h2>{{ t("Your password") }}</h2><form method="post" action="/settings/password" class="campos">{{ ui.csrf(session) }}
 <label>{{ t("Current password") }}<input type="password" name="current" maxlength="200" autocomplete="current-password" required></label>
@@ -19,5 +19,7 @@
 <label>{{ t("Password") }}<input type="password" name="password" minlength="10" maxlength="200" autocomplete="new-password" required></label>
 <label>{{ t("Role") }}<select name="role"><option value="editor">{{ t("Editor: campaigns, people and results") }}</option><option value="admin">{{ t("Administrator: everything, including users") }}</option></select></label>
 <div class="acoes"><button class="b p">{{ t("Save") }}</button><button class="b" type="button" data-fecha>{{ t("Cancel") }}</button></div></form></dialog>
-{% endif %}</div>
+{% endif %}
+{% if demo and user.role == "admin" %}<section class="c c4"><h2>{{ t("Erase this account") }}</h2><p class="soft">{{ t("Erases the company, its campaigns and every user in it.") }}</p>
+<form method="post" action="/settings/erase" class="espaco" data-confirma="{{ t('Erase this account?') }}" data-detalhe="{{ t('This cannot be undone.') }}" data-botao="{{ t('Erase') }}">{{ ui.csrf(session) }}<button class="b perigo">{{ ui.icon("trash") }}{{ t("Erase") }}</button></form></section>{% endif %}</div>
 {% endblock %}

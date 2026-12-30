@@ -26,7 +26,7 @@ def open_session(area: str | None = None) -> Session:
 
 def get_db(request: Request) -> Iterator[Session]:
     area = request.state.area
-    if area and areas.age(area) > areas.LIFE:
+    if area and areas.expired(area):
         raise VisitOver
     with open_session(area) as db:
         yield db

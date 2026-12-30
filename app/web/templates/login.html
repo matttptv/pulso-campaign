@@ -1,5 +1,5 @@
 {% extends "document.html" %}
-{% block title %}{{ t("Sign in") }}{% endblock %}
+{% block title %}{{ t("Create account") if signup else t("Sign in") }}{% endblock %}
 {% block document %}
 <body class="entrada">
 <div class="vitrine">
@@ -11,17 +11,30 @@
 <main>
   <div class="topo-direita">{{ ui.languages(lang) }}</div>
   <div class="cartao">
-  <h2>{{ t("Try it yourself") if demo else t("Sign in") }}</h2>
+  <h2>{{ t("Create your account") if signup else t("Sign in") }}</h2>
   {{ ui.toast(message) }}
-  {% if demo %}
-  <form method="post" action="/demo"><button class="b p largo">{{ ui.icon("player-play") }}{{ t("Start the demo") }}</button></form>
-  <p class="soft small">{{ t("No account needed. You get your own copy of a fictional company, where you can change everything. No email is sent, and the copy is erased after 3 hours.") }}</p>
+  {% if signup %}
+  <form method="post" action="/signup" class="campos">
+    <label>{{ t("Your name") }}<input name="name" value="{{ name }}" maxlength="120" autocomplete="name" required autofocus></label>
+    <label>{{ t("Email") }}<input type="email" name="email" value="{{ email }}" maxlength="254" autocomplete="username" required></label>
+    <label>{{ t("Password") }}<input type="password" name="password" minlength="10" maxlength="200" autocomplete="new-password" aria-describedby="regra" required></label>
+    <p class="small soft" id="regra">{{ t("At least 10 characters. Choose one you do not use elsewhere.") }}</p>
+    <button class="b p largo">{{ t("Create account") }}</button>
+  </form>
+  <p class="soft small">{{ t("The email can be made up: none is sent. You get a fictional company to manage, and the account is erased after 7 days.") }}</p>
+  <p class="small">{{ t("Already have an account?") }} <a href="/login">{{ t("Sign in") }}</a></p>
   {% else %}
   <form method="post" action="/login" class="campos">
     <label>{{ t("Email") }}<input type="email" name="email" value="{{ email }}" maxlength="254" autocomplete="username" required autofocus></label>
     <label>{{ t("Password") }}<input type="password" name="password" maxlength="200" autocomplete="current-password" required></label>
     <button class="b p largo">{{ t("Sign in") }}</button>
   </form>
+  {% endif %}
+  {% if demo and not signup %}
+  <div class="novo"><h3>{{ t("First time here?") }}</h3>
+  <a class="b largo" href="/signup">{{ ui.icon("user-plus") }}{{ t("Create account") }}</a>
+  <form method="post" action="/demo"><button class="b largo">{{ ui.icon("player-play") }}{{ t("Try without an account") }}</button></form>
+  <p class="soft small">{{ t("Either way you get your own fictional company to work in. An account lasts 7 days, a quick try lasts 3 hours.") }}</p></div>
   {% endif %}
   </div>
 </main>

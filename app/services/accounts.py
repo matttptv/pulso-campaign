@@ -45,10 +45,14 @@ def log_out(db: Session, session: LoginSession) -> None:
     db.commit()
 
 
-def create_user(db: Session, name: str, email: str, password: str, role: str) -> User:
+def new_user(name: str, email: str, password: str, role: str) -> User:
     if role not in ("admin", "editor"):
         raise Error("Choose a role.")
-    user = User(name=clean(name, "Name", 120), email=clean_email(email), password_hash=hash_password(password), role=role)
+    return User(name=clean(name, "Name", 120), email=clean_email(email), password_hash=hash_password(password), role=role)
+
+
+def create_user(db: Session, name: str, email: str, password: str, role: str) -> User:
+    user = new_user(name, email, password, role)
     if db.scalar(select(User.id).where(User.email == user.email)):
         raise Error("This email already has an account.")
     db.add(user)

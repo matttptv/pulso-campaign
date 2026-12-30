@@ -1,10 +1,10 @@
 import json
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.core.db import today
-from app.models import Campaign, Group, Invitation, Person
+from app.core.db import engine, today
+from app.models import Base, Campaign, Group, Invitation, Person
 from app.services.mailer import link
 
 QUESTIONS = [
@@ -46,3 +46,12 @@ def paths(db, campaign, group: str | None = None) -> list[str]:
 
 def answers(campaign, *values) -> dict:
     return {f"q{q.id}": v for q, v in zip(campaign.questions, values, strict=False)}
+
+
+def exists(area: str) -> bool:
+    with engine().connect() as connection:
+        return connection.scalar(select(func.to_regnamespace(area))) is not None
+
+
+def snapshot(db) -> dict[str, int]:
+    return {table.name: db.scalar(select(func.count()).select_from(table)) for table in Base.metadata.sorted_tables}

@@ -41,8 +41,16 @@ class Browser(TestClient):
     def area(self) -> str:
         return self.cookies["pulso_session"].partition(".")[0]
 
+    def sign_up(self, email: str) -> "Browser":
+        page = self.post("/signup", data={"name": "Aoife", "email": email, "password": PASSWORD})
+        assert "Account created" in page.text
+        return self.enter_page()
+
     def enter(self, email: str = "admin@test.local") -> "Browser":
         assert self.post("/login", data={"email": email, "password": PASSWORD}).status_code == 200
+        return self.enter_page()
+
+    def enter_page(self) -> "Browser":
         self.csrf = re.search(r'name="csrf" value="([^"]+)"', self.get("/settings").text)[1]
         return self
 

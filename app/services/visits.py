@@ -2,36 +2,51 @@
 
 from sqlalchemy import Connection, select, text
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateIndex, CreateTable
 
-from app.core.area import LIFE, NAME, age, new_name
-from app.core.db import engine, open_session
+from app.core.area import NAME, age, expired, kind_of, new_name
+from app.core.db import engine
 from app.core.errors import Error
 from app.models import Base, LoginSession, User
 from app.services import accounts
 
-MAX_AREAS = 25
 MAX_BYTES = 6_000_000
-BUSY_AFTER = 1800  # when every place is taken, areas older than this give way to new visitors
+MAX_AREAS = {"visit": 25, "acct": 50}
+BUSY_AFTER = {"visit": 1800, "acct": 86400}  # when every place is taken, areas older than this give way to new ones
 
 # Counts the changes in each area. Untouched areas are identical, so they can share calculated results.
 versions: dict[str, int] = {}
 
 
-def create() -> str:
-    """Copies the fictional data and returns the visitor's cookie."""
-    area = new_name()
+def create(owner: User | None = None) -> str:
+    """Copies the fictional data and returns the visitor's cookie. With an owner, the copy belongs to that account."""
+    area = new_name("acct" if owner else "visit")
     with engine().begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(2026)"))
-        _make_room(connection)
+        if owner and _with_account(connection, owner.email):
+            raise Error("This email already has an account.")
+        _make_room(connection, kind_of(area))
         _run(connection, _copy_script(area))
+        with Session(connection.execution_options(schema_translate_map={None: area})) as db:
+            user = owner or db.scalar(select(User).where(User.role == "visitor"))
+            db.add(user)
+            db.flush()
+            token = accounts.start_session(db, user)
     versions[area] = 0
-    with open_session(area) as db:
-        return f"{area}.{accounts.start_session(db, db.scalar(select(User).where(User.role == 'visitor')))}"
+    return f"{area}.{token}"
+
+
+def find_account(email: str) -> str | None:
+    """The area where this email can sign in."""
+    with engine().begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock_shared(2026)"))  # nothing is erased while we look
+        return _with_account(connection, email.strip().lower())
 
 
 def erase(area: str) -> None:
     with engine().begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(2026)"))
         _drop(connection, [area])
 
 
@@ -46,16 +61,29 @@ def changing(area: str) -> None:
 
 
 def _areas(connection: Connection) -> list[str]:
-    names = connection.scalars(text("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'visit%' ORDER BY nspname"))
-    return [name for name in names if NAME.fullmatch(name)]
+    """Every area, oldest first."""
+    names = connection.scalars(text("SELECT nspname FROM pg_namespace WHERE nspname ~ '^(visit|acct)_'"))
+    return sorted((name for name in names if NAME.fullmatch(name)), key=age, reverse=True)
 
 
-def _make_room(connection: Connection) -> None:
+def _with_account(connection: Connection, email: str) -> str | None:
+    areas = [area for area in _areas(connection) if kind_of(area) == "acct" and not expired(area)]
+    if not areas:
+        return None
+    # The names come from the pattern above, so they are safe to write in the query.
+    query = " UNION ALL ".join(f"SELECT '{a}' FROM \"{a}\".users WHERE email = :email AND role <> 'visitor'"  # noqa: S608
+                               for a in areas)
+    return connection.scalar(text(query), {"email": email})
+
+
+def _make_room(connection: Connection, kind: str) -> None:
     areas = _areas(connection)
-    old = [area for area in areas if age(area) > LIFE]
-    alive = areas[len(old):]
-    if len(alive) >= MAX_AREAS:
-        if age(alive[0]) < BUSY_AFTER:
+    old = [area for area in areas if expired(area)]
+    alive = [area for area in areas if kind_of(area) == kind and area not in old]
+    if len(alive) >= MAX_AREAS[kind]:
+        if age(alive[0]) < BUSY_AFTER[kind]:
+            if kind == "acct":
+                raise Error("No room for new accounts today. You can still try it without an account.", 503)
             raise Error("Too many people are trying the demo right now. Try again in a few minutes.", 503)
         old.append(alive[0])
     _drop(connection, old)

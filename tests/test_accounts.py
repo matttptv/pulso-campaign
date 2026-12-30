@@ -63,5 +63,6 @@ def test_changing_password_signs_out_other_devices(admin):
 def test_errors_and_headers(admin, visitor):
     assert visitor.get("/nothing").status_code == 404
     assert "default-src 'self'" in visitor.get("/login").headers["content-security-policy"]
-    assert visitor.post("/demo").status_code == 404
+    assert visitor.post("/demo").status_code == visitor.get("/signup").status_code == 404
+    assert visitor.post("/signup").status_code == 404
     assert visitor.post("/login", content=b"x" * 2_100_000).status_code == 413

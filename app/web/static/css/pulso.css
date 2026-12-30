@@ -102,7 +102,8 @@ dialog .acoes { margin-top: 18px; }
 .topo-direita { align-self: flex-end; }
 .cartao { margin: auto; width: min(380px, 100%); }
 .cartao h2 { font-size: 28px; letter-spacing: -.02em; margin-bottom: 20px; }
-.cartao > .soft { margin-top: 10px; }
+.cartao > .soft, .cartao > .small { margin-top: 10px; }
+.novo { display: grid; gap: 10px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
 details { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
 summary { cursor: pointer; font-weight: 600; }
 
