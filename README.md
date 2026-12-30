@@ -1,0 +1,68 @@
+# Pulso
+
+Survey campaigns for staff or clients, with a results page that tells real differences from chance.
+
+![Results page](docs/images/results.jpg)
+
+You write the questions, choose the groups, and each person gets an email with their own link. When the campaign closes, Pulso shows the score with its margin of error, points out a group only when the evidence supports it, and hides any result that could identify someone.
+
+## Try it
+
+You need Docker and Python 3.12 or newer.
+
+```
+python -m venv .venv
+.venv/Scripts/activate            # Linux and macOS: source .venv/bin/activate
+pip install -e ".[dev]"
+python scripts/setup_env.py
+docker compose up -d --wait
+python -m app.cli demo
+```
+
+Open http://localhost:8011 and choose **Explore the demo**. The company, its people and every answer are fictional, and visitors cannot change anything.
+
+For the real system run `python -m app.cli start`. It asks for the first administrator and opens on http://localhost:8010. While developing, no email leaves your computer: Mailpit shows them all at http://localhost:8025. To send for real, fill in the `SMTP_` lines in `.env`.
+
+## What it does
+
+- **Campaigns:** four kinds of question, draft, preview, sending, one reminder a day for people who have not answered, closing date, and copies that build a history.
+- **People:** groups, search and CSV import. Deleting a person erases their name, email and comments.
+- **Results:** net promoter score, averages with 95% intervals, comparison between groups, what moves with the score, change over time and comments by theme.
+- **Sharing:** links that expire in 30 days and can be cancelled, plus Excel and CSV files.
+- **English and Portuguese,** on desktop and phone.
+
+| Building a campaign | Following it |
+| --- | --- |
+| ![Campaign editor](docs/images/builder.jpg) | ![Campaign progress](docs/images/follow.jpg) |
+
+## The two hard parts
+
+**Anonymity that survives arithmetic.** Hiding a group of four is not enough: anyone can subtract the visible groups from the total and find it. Small groups are merged, and when they are still too few, they leave the total as well. All results, exports and shared links pass through one function, [`privacy.release`](app/analytics/privacy.py). An anonymous answer is stored without any reference to the invitation it came from.
+
+**Not crying wolf.** With several groups, one always looks worst. Pulso warns about a group only when a permutation test, corrected for the number of groups, says chance is an unlikely explanation *and* the gap is big enough to matter. [docs/STATISTICS.md](docs/STATISTICS.md) explains each method, its limits and why I chose it.
+
+## How it is built
+
+| Part | Choice |
+| --- | --- |
+| Server | Python, FastAPI, Jinja2 |
+| Data | PostgreSQL, SQLAlchemy, Alembic |
+| Analysis | pandas, NumPy, SciPy |
+| Browser | Plain JavaScript and SVG charts, no framework or build step |
+
+```
+app/analytics   pure functions: privacy, statistics, comment themes
+app/services    the rules: campaigns, answers, email, results, exports
+app/web         routes, templates, styles and scripts
+app/core        settings, database, security, translation
+```
+
+## Tests
+
+`bash scripts/test.sh` runs every file at the same time, each with its own database. The expected statistics were worked out by hand. Other tests submit the same survey six times at once, try to find a hidden group, and send email through real SMTP to Mailpit.
+
+## Limits
+
+- Themes come from a keyword list, not from a language model. It is easy to check, and it misses irony.
+- Emails go out from the web process. That suits hundreds of people; for thousands it would need a job queue.
+- Someone with direct access to the database can see who has answered, and could try to match that with the order the answers were written. Anonymity protects people from the readers of the results, not from the server's owner.

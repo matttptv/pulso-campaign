@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.title }}{% endblock %}
+{% block head %}<script src="/static/js/results.js" defer></script>{% endblock %}
+{% block content %}
+<div class="topo"><div><p class="sobre">{{ ui.status(campaign, t) }} <span class="small soft">{{ t("{start} to {end}", start=day(campaign.opened_on, False), end=day(campaign.closed_on or campaign.closes_on)) }}, {{ t("anonymous") if campaign.anonymous else t("with names") }}</span></p><h1>{{ campaign.title }}</h1></div>
+<div class="acoes">{% if others|length > 1 %}<label class="trocar"><span class="so-leitor">{{ t("Choose a campaign") }}</span><select data-navega>{% for item in others %}<option value="/campaigns/{{ item.id }}/results" {% if item.id == campaign.id %}selected{% endif %}>{{ item.title }}, {{ day(item.opened_on) }}</option>{% endfor %}</select></label>{% endif %}
+<button class="b" data-dialogo="exportar">{{ ui.icon("download") }}{{ t("Export") }}</button>{% if campaign.status == "closed" %}<button class="b p" data-dialogo="compartilhar">{{ ui.icon("share") }}{{ t("Share results") }}</button>{% endif %}</div></div>
+{% include "results_body.html" %}
+<dialog id="exportar"><h2>{{ t("Export") }}</h2><p class="soft">{{ t("The files follow the same anonymity rules as this page.") if campaign.anonymous else t("The files include each person's name and answers.") }}</p><div class="acoes"><a class="b p" href="/campaigns/{{ campaign.id }}/export.xlsx" download>Excel</a><a class="b" href="/campaigns/{{ campaign.id }}/export.csv" download>CSV</a><button class="b" data-fecha>{{ t("Cancel") }}</button></div></dialog>
+<dialog id="compartilhar"><h2>{{ t("Share results") }}</h2><p class="soft">{{ t("Anyone with the link sees these results without names for 30 days. You can cancel it at any time.") }}</p>
+{% for item, url in links %}<div class="linha"><div class="cresce"><p class="small soft">{{ t("Works until {day}", day=day(item.expires_at.date())) }}</p><button class="b" data-copia="{{ url }}" data-copiado="{{ t('Copied') }}">{{ ui.icon("copy") }}<span>{{ t("Copy link") }}</span></button></div><form method="post" action="/campaigns/{{ campaign.id }}/share/{{ item.id }}/cancel">{{ ui.csrf(session) }}<button class="b perigo">{{ t("Cancel link") }}</button></form></div>{% endfor %}
+<div class="acoes"><form method="post" action="/campaigns/{{ campaign.id }}/share">{{ ui.csrf(session) }}<button class="b p">{{ ui.icon("link") }}{{ t("Create link") }}</button></form><button class="b" data-fecha>{{ t("Close") }}</button></div></dialog>
+{% endblock %}

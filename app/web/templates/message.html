@@ -1,0 +1,8 @@
+{% extends "document.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block document %}
+<body class="publica"><main class="form">
+<div class="c aviso-publico">{{ ui.logo() }}<h1>{{ title }}</h1>{% if text %}<p class="soft">{{ text }}</p>{% endif %}
+{% if session %}<p><a class="b" href="/campaigns">{{ t("Go to campaigns") }}</a></p>{% endif %}</div>
+</main></body>
+{% endblock %}

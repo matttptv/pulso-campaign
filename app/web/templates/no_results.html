@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Results") }}{% endblock %}
+{% block content %}<h1>{{ t("Results") }}</h1><section class="c espaco"><div class="vazio">{{ ui.icon("chart-dots") }}<p>{{ t("No results yet. They appear here when a campaign closes.") }}</p><a class="b" href="/campaigns">{{ t("Go to campaigns") }}</a></div></section>{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "document.html" %}
+{% block document %}
+<body class="painel">
+<aside>
+  <a class="marca" href="/campaigns">{{ ui.logo() }}Pulso</a>
+  <nav aria-label="{{ t('Main') }}">
+  {% for key, symbol, label in (("campaigns", "send", t("Campaigns")), ("results", "chart-dots", t("Results")), ("people", "users", t("People")), ("settings", "settings", t("Settings"))) %}
+    <a class="nav" href="/{{ key }}" {% if page == key %}aria-current="page"{% endif %}>{{ ui.icon(symbol) }}{{ label }}</a>
+  {% endfor %}
+  </nav>
+  <div class="eu">
+    <span class="av" aria-hidden="true">{{ user.name[:1]|upper }}</span>
+    <div class="nome"><b>{{ user.name }}</b><span class="small soft">{{ {"admin": t("Administrator"), "editor": t("Editor"), "visitor": t("Demo visitor")}[user.role] }}</span></div>
+    {{ ui.languages(lang) }}
+    <form method="post" action="/logout"><button class="so-icone" aria-label="{{ t('Sign out') }}" title="{{ t('Sign out') }}">{{ ui.icon("logout") }}</button></form>
+  </div>
+</aside>
+<main>
+{% if demo %}<p class="faixa">{{ ui.icon("info-circle") }}{{ t("Demo with fictional data. Look around freely: nothing is saved or sent.") }}</p>{% endif %}
+{{ ui.toast(message) }}
+{% block content %}{% endblock %}
+</main>
+<dialog id="confirmar"><form method="dialog"><h2></h2><p></p><div class="acoes"><button class="b perigo" value="yes"></button><button class="b" value="no">{{ t("Cancel") }}</button></div></form></dialog>
+</body>
+{% endblock %}

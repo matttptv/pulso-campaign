@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ t("People") }}{% endblock %}
+{% block content %}
+<div class="topo"><div><h1>{{ t("People") }}</h1><p class="soft">{{ t("Who receives your surveys, and the groups you compare.") }}</p></div>
+<div class="acoes"><button class="b" data-dialogo="importar">{{ ui.icon("upload") }}{{ t("Import CSV") }}</button><button class="b p" data-dialogo="pessoa" data-valores='{"id":"","name":"","email":"","groups":[{{ group_id or "" }}]}' data-titulo="{{ t('Add person') }}">{{ ui.icon("user-plus") }}{{ t("Add person") }}</button></div></div>
+<div class="pessoas">
+<section class="c grupos"><div class="topo"><h2>{{ t("Groups") }}</h2><button class="so-icone" data-dialogo="grupo" data-valores='{"id":"","name":""}' data-titulo="{{ t('New group') }}" aria-label="{{ t('New group') }}" title="{{ t('New group') }}">{{ ui.icon("folder-plus") }}</button></div>
+<ul><li><a href="/people" {% if not group_id %}aria-current="true"{% endif %}>{{ t("Everyone") }}</a></li>
+{% for group, count in groups %}<li><a href="/people?group={{ group.id }}" {% if group.id == group_id %}aria-current="true"{% endif %}><span>{{ group.name }}</span><span class="soft">{{ count }}</span></a></li>{% endfor %}</ul>
+{% if not groups %}<p class="soft small">{{ t("Create groups such as Sales or Support to compare results.") }}</p>{% endif %}
+</section>
+<section class="c lista">
+<div class="topo"><form class="busca" role="search"><input type="hidden" name="group" value="{{ group_id or '' }}"><input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ t('Name or email') }}" aria-label="{{ t('Search people') }}"><button class="b" aria-label="{{ t('Search') }}">{{ ui.icon("search") }}</button></form>
+{% for group, count in groups if group.id == group_id %}<div class="acoes"><button class="b" data-dialogo="grupo" data-valores='{{ {"id": group.id, "name": group.name}|tojson }}' data-titulo="{{ t('Rename group') }}">{{ ui.icon("pencil") }}{{ t("Rename group") }}</button>
+<form method="post" action="/people/groups/delete" data-confirma="{{ t('Delete the group {name}?', name=group.name) }}" data-detalhe="{{ t('Its people stay registered.') }}" data-botao="{{ t('Delete group') }}">{{ ui.csrf(session) }}<input type="hidden" name="id" value="{{ group.id }}"><button class="b perigo">{{ ui.icon("trash") }}{{ t("Delete group") }}</button></form></div>{% endfor %}</div>
+{% for person in people %}
+<div class="linha"><span class="av claro" aria-hidden="true">{{ person.name[:1]|upper }}</span><div class="cresce"><b>{{ person.name }}</b><p class="small soft">{{ person.email }}</p></div>
+<div class="marcas">{% for group in person.groups %}<span class="chip off">{{ group.name }}</span>{% endfor %}</div>
+<div class="acoes"><button class="so-icone" data-dialogo="pessoa" data-valores='{{ {"id": person.id, "name": person.name, "email": person.email, "groups": person.groups|map(attribute="id")|list}|tojson }}' data-titulo="{{ t('Edit person') }}" aria-label="{{ t('Edit {name}', name=person.name) }}">{{ ui.icon("pencil") }}</button>
+<form method="post" action="/people/delete" data-confirma="{{ t('Delete {name}?', name=person.name) }}" data-detalhe="{{ t('Name, email and comments are erased for good. Past scores stay, without a name.') }}" data-botao="{{ t('Delete person') }}">{{ ui.csrf(session) }}<input type="hidden" name="id" value="{{ person.id }}"><button class="so-icone perigo" aria-label="{{ t('Delete {name}', name=person.name) }}">{{ ui.icon("trash") }}</button></form></div></div>
+{% else %}<div class="vazio">{{ ui.icon("users") }}<p>{% if q %}{{ t("Nobody matches this search.") }}{% else %}{{ t("Nobody here yet. Add a person or import a CSV file.") }}{% endif %}</p></div>{% endfor %}
+<div class="paginas"><span class="small soft">{{ t("1 person") if total == 1 else t("{n} people", n=total) }}</span>{% if pages > 1 %}<nav class="acoes" aria-label="{{ t('Pages') }}">{% if current > 1 %}<a class="b" href="{{ link(current - 1) }}">{{ t("Previous") }}</a>{% endif %}<span class="small">{{ t("Page {page} of {pages}", page=current, pages=pages) }}</span>{% if current < pages %}<a class="b" href="{{ link(current + 1) }}">{{ t("Next") }}</a>{% endif %}</nav>{% endif %}</div>
+</section></div>
+<dialog id="pessoa"><form method="post" action="/people/save" class="campos"><h2></h2>{{ ui.csrf(session) }}<input type="hidden" name="id">
+<label>{{ t("Name") }}<input name="name" maxlength="120" required></label><label>{{ t("Email") }}<input type="email" name="email" maxlength="254" required></label>
+{% if groups %}<fieldset><legend>{{ t("Groups") }}</legend>{% for group, _ in groups %}<label class="marcar"><input type="checkbox" name="groups" value="{{ group.id }}">{{ group.name }}</label>{% endfor %}</fieldset>{% endif %}
+<div class="acoes"><button class="b p">{{ t("Save") }}</button><button class="b" type="button" data-fecha>{{ t("Cancel") }}</button></div></form></dialog>
+<dialog id="grupo"><form method="post" action="/people/groups/save" class="campos"><h2></h2>{{ ui.csrf(session) }}<input type="hidden" name="id"><label>{{ t("Name") }}<input name="name" maxlength="80" required></label>
+<div class="acoes"><button class="b p">{{ t("Save") }}</button><button class="b" type="button" data-fecha>{{ t("Cancel") }}</button></div></form></dialog>
+<dialog id="importar"><form method="post" action="/people/import" enctype="multipart/form-data" class="campos"><h2>{{ t("Import CSV") }}</h2>{{ ui.csrf(session) }}
+<p class="soft">{{ t("Use the columns name, email and group. People with an email already registered are updated.") }}</p>
+<label>{{ t("File") }}<input type="file" name="file" accept=".csv,text/csv" required></label>
+<div class="acoes"><button class="b p">{{ t("Import") }}</button><button class="b" type="button" data-fecha>{{ t("Cancel") }}</button></div></form></dialog>
+{% endblock %}

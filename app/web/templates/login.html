@@ -1,0 +1,30 @@
+{% extends "document.html" %}
+{% block title %}{{ t("Sign in") }}{% endblock %}
+{% block document %}
+<body class="entrada">
+<div class="vitrine">
+  <a class="marca" href="/login">{{ ui.logo() }}Pulso</a>
+  <div><h1>{{ t("Ask your team. Trust the answer.") }}</h1>
+  <p>{{ t("Send surveys to staff or clients and see what the scores really say, with the margin of error included.") }}</p></div>
+  <svg class="pontos" viewBox="0 0 620 170" aria-hidden="true">{% for n in (0, 1, 1, 2, 4, 5, 8, 13, 15, 11, 9) %}{% set coluna = loop.index0 %}{% for j in range(n) %}<circle cx="{{ 32 + coluna * 55 + (9.5 if j % 2 else -9.5) }}" cy="{{ 158 - (j // 2) * 19 }}" r="8" fill="{{ '#ff9a80' if coluna < 7 else '#8ea8f5' if coluna < 9 else '#ffffff' }}"/>{% endfor %}{% endfor %}</svg>
+</div>
+<main>
+  <div class="topo-direita">{{ ui.languages(lang) }}</div>
+  <div class="cartao">
+  <h2>{{ t("Sign in") }}</h2>
+  {{ ui.toast(message) }}
+  {% if demo %}
+  <form method="post" action="/demo"><button class="b p largo">{{ ui.icon("player-play") }}{{ t("Explore the demo") }}</button></form>
+  <p class="soft small">{{ t("No account needed. The company and its answers are fictional.") }}</p>
+  <details><summary>{{ t("Sign in with an account") }}</summary>
+  {% endif %}
+  <form method="post" action="/login" class="campos">
+    <label>{{ t("Email") }}<input type="email" name="email" value="{{ email }}" maxlength="254" autocomplete="username" required {% if not demo %}autofocus{% endif %}></label>
+    <label>{{ t("Password") }}<input type="password" name="password" maxlength="200" autocomplete="current-password" required></label>
+    <button class="b {{ '' if demo else 'p' }} largo">{{ t("Sign in") }}</button>
+  </form>
+  {% if demo %}</details>{% endif %}
+  </div>
+</main>
+</body>
+{% endblock %}

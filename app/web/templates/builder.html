@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Edit campaign") if draft.id else t("New campaign") }}{% endblock %}
+{% block head %}<script src="/static/js/builder.js" defer></script>{% endblock %}
+{% block content %}
+<p><a href="/campaigns">{{ t("Back to campaigns") }}</a></p>
+<h1>{{ t("Edit campaign") if draft.id else t("New campaign") }}</h1>
+<form method="post" action="/campaigns/save" id="construtor" class="construtor">{{ ui.csrf(session) }}
+<input type="hidden" name="id" value="{{ draft.id }}"><input type="hidden" name="questions">
+<div class="coluna">
+<section class="c campos"><label>{{ t("Title") }}<input name="title" value="{{ draft.title }}" maxlength="100" required></label>
+<label>{{ t("Description") }}<textarea name="description" maxlength="500" rows="2" required>{{ draft.description }}</textarea></label></section>
+<h2>{{ t("Questions") }}</h2>
+<div id="perguntas" class="coluna"></div>
+<div class="acoes">
+<button type="button" class="b" data-nova="scale">{{ ui.icon("plus") }}{{ t("Score from 1 to 5") }}</button>
+<button type="button" class="b" data-nova="choice">{{ ui.icon("plus") }}{{ t("Multiple choice") }}</button>
+<button type="button" class="b" data-nova="text">{{ ui.icon("plus") }}{{ t("Free text") }}</button>
+<button type="button" class="b" data-nova="recommend">{{ ui.icon("plus") }}{{ t("Recommendation, 0 to 10") }}</button></div>
+</div>
+<div class="coluna lateral">
+<section class="c campos"><fieldset><legend>{{ t("Who receives it") }}</legend>
+{% for group, count in groups %}<label class="marcar"><input type="checkbox" name="groups" value="{{ group.id }}" {% if group.id in draft.groups %}checked{% endif %}><span class="cresce">{{ group.name }}</span><span class="soft small">{{ count }}</span></label>{% else %}<p class="soft">{{ t("No groups yet.") }} <a href="/people">{{ t("Create one in People") }}</a></p>{% endfor %}</fieldset>
+<p class="small soft">{{ t("Someone in two groups gets one email, and counts in the first group of this list.") }}</p></section>
+<section class="c campos"><fieldset><legend>{{ t("Answers") }}</legend>
+<label class="marcar alto"><input type="radio" name="anonymous" value="1" {% if draft.anonymous %}checked{% endif %}><span><b>{{ t("Anonymous") }}</b><br><span class="small soft">{{ t("Nobody sees who said what. Results appear after closing.") }}</span></span></label>
+<label class="marcar alto"><input type="radio" name="anonymous" value="0" {% if not draft.anonymous %}checked{% endif %}><span><b>{{ t("With names") }}</b><br><span class="small soft">{{ t("You see each person's answers, and people are told so.") }}</span></span></label></fieldset>
+<label>{{ t("Last day to answer") }}<input type="date" name="closes_on" value="{{ draft.closes_on }}" min="{{ first }}" max="{{ last }}" required></label>
+<label>{{ t("Survey language") }}<select name="language"><option value="en">English</option><option value="pt" {% if draft.language == "pt" %}selected{% endif %}>Português</option></select></label></section>
+<div class="acoes empilhar"><button class="b p" name="action" value="review">{{ t("Save and review") }}</button><button class="b" name="action" value="save">{{ t("Save draft") }}</button></div>
+</div></form>
+<script type="application/json" id="rascunho">{{ draft.questions|tojson }}</script>
+<template id="modelo"><section class="c pergunta"><div class="topo"><b class="tipo"></b><div class="acoes"><button type="button" class="so-icone" data-mover="-1" aria-label="{{ t('Move up') }}">{{ ui.icon("arrow-up") }}</button><button type="button" class="so-icone" data-mover="1" aria-label="{{ t('Move down') }}">{{ ui.icon("arrow-down") }}</button><button type="button" class="so-icone perigo" data-remover aria-label="{{ t('Remove question') }}">{{ ui.icon("trash") }}</button></div></div>
+<input class="texto" maxlength="300" aria-label="{{ t('Question') }}" placeholder="{{ t('Write the question') }}" required>
+<div class="opcoes" hidden><div></div><button type="button" class="b" data-opcao>{{ ui.icon("plus") }}{{ t("Add option") }}</button></div>
+<label class="marcar"><input type="checkbox" class="obrigatoria">{{ t("Required") }}</label></section></template>
+<template id="modelo-opcao"><div class="opcao"><input maxlength="120" aria-label="{{ t('Option') }}" placeholder="{{ t('Option') }}" required><button type="button" class="so-icone" data-tirar aria-label="{{ t('Remove option') }}">{{ ui.icon("x") }}</button></div></template>
+<script type="application/json" id="tipos">{{ {"recommend": t("Recommendation, 0 to 10"), "scale": t("Score from 1 to 5"), "choice": t("Multiple choice"), "text": t("Free text")}|tojson }}</script>
+{% endblock %}

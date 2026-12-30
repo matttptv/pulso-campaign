@@ -1,0 +1,20 @@
+{% extends "document.html" %}
+{% block title %}{{ campaign.title }}{% endblock %}
+{% block document %}
+<body class="publica"><main class="form">
+{% if preview %}<p class="faixa">{{ ui.icon("eye") }}{{ t("Preview. Nothing you choose here is saved.") }}</p>{% endif %}
+<header class="c"><div class="marca-form">{{ ui.logo() }}</div><h1>{{ campaign.title }}</h1><p class="soft">{{ campaign.description }}</p></header>
+<p class="nota">{{ ui.icon("lock" if campaign.anonymous else "info-circle") }}<span>{% if campaign.anonymous %}{{ t("Your answers are anonymous: we keep them with your group and the day, never with your name. Results for a group only appear when at least 5 people answer.") }} {{ t("Avoid writing details that identify you in the comments.") }}{% else %}{{ t("Your answers are saved with your name, and whoever runs this survey can see them.") }}{% endif %} {{ t("Your email is used only to send this survey. To see or erase your data, ask whoever sent it.") }}</span></p>
+{{ ui.toast(message) }}
+<form method="post" {% if preview %}inert{% endif %}>
+{% for question in campaign.questions %}{% set name = "q%d"|format(question.id) %}{% set value = values.get(name, "") %}
+<fieldset class="c"><legend>{{ question.text }}{% if not question.required %} <span class="soft small">{{ t("Optional") }}</span>{% endif %}</legend>
+{% if question.kind in ("recommend", "scale") %}{% set numbers = range(11) if question.kind == "recommend" else range(1, 6) %}
+<div class="esc {{ question.kind }}">{% for n in numbers %}<label><input type="radio" name="{{ name }}" value="{{ n }}" {% if value == n|string %}checked{% endif %} {% if question.required %}required{% endif %}><span>{{ n }}</span></label>{% endfor %}</div>
+<div class="pontas small soft"><span>{{ t("Not likely") if question.kind == "recommend" else t("Disagree") }}</span><span>{{ t("Very likely") if question.kind == "recommend" else t("Agree") }}</span></div>
+{% elif question.kind == "choice" %}<div class="escolhas">{% for option in question.options %}<label class="marcar"><input type="radio" name="{{ name }}" value="{{ option.id }}" {% if value == option.id|string %}checked{% endif %} {% if question.required %}required{% endif %}>{{ option.text }}</label>{% endfor %}</div>
+{% else %}<textarea name="{{ name }}" rows="4" maxlength="2000" aria-label="{{ question.text }}">{{ value }}</textarea>{% endif %}</fieldset>
+{% endfor %}
+<button class="b p">{{ ui.icon("check") }}{{ t("Send answers") }}</button>
+</form></main></body>
+{% endblock %}

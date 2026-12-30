@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Settings") }}{% endblock %}
+{% block content %}
+<h1>{{ t("Settings") }}</h1>
+<div class="grade espaco">
+<section class="c c4"><h2>{{ t("Your password") }}</h2><form method="post" action="/settings/password" class="campos">{{ ui.csrf(session) }}
+<label>{{ t("Current password") }}<input type="password" name="current" maxlength="200" autocomplete="current-password" required></label>
+<label>{{ t("New password") }}<input type="password" name="new" minlength="10" maxlength="200" autocomplete="new-password" required></label>
+<p class="small soft">{{ t("At least 10 characters.") }}</p><button class="b p">{{ t("Change password") }}</button></form></section>
+{% if user.role == "admin" %}
+<section class="c c8"><div class="topo"><h2>{{ t("Users") }}</h2><button class="b" data-dialogo="usuario">{{ ui.icon("user-plus") }}{{ t("Add user") }}</button></div>
+{% for item in users %}<div class="linha"><span class="av claro" aria-hidden="true">{{ item.name[:1]|upper }}</span><div class="cresce"><b>{{ item.name }}</b><p class="small soft">{{ item.email }}</p></div>
+<span class="chip off">{{ t("Administrator") if item.role == "admin" else t("Editor") }}</span>{% if not item.active %}<span class="chip prog">{{ t("Disabled") }}</span>{% endif %}
+{% if item.id != user.id %}<form method="post" action="/settings/users/{{ item.id }}/active">{{ ui.csrf(session) }}<input type="hidden" name="active" value="{{ 0 if item.active else 1 }}"><button class="b">{{ t("Disable") if item.active else t("Enable") }}</button></form>{% endif %}</div>{% endfor %}</section>
+<dialog id="usuario"><form method="post" action="/settings/users" class="campos"><h2>{{ t("Add user") }}</h2>{{ ui.csrf(session) }}
+<label>{{ t("Name") }}<input name="name" maxlength="120" required></label><label>{{ t("Email") }}<input type="email" name="email" maxlength="254" autocomplete="off" required></label>
+<label>{{ t("Password") }}<input type="password" name="password" minlength="10" maxlength="200" autocomplete="new-password" required></label>
+<label>{{ t("Role") }}<select name="role"><option value="editor">{{ t("Editor: campaigns, people and results") }}</option><option value="admin">{{ t("Administrator: everything, including users") }}</option></select></label>
+<div class="acoes"><button class="b p">{{ t("Save") }}</button><button class="b" type="button" data-fecha>{{ t("Cancel") }}</button></div></form></dialog>
+{% endif %}</div>
+{% endblock %}

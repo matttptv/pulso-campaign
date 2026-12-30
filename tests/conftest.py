@@ -1,0 +1,74 @@
+import os
+import re
+
+os.environ.update(DB_NAME=f"pulso_test_{os.environ.get('SUITE', 'all')}", DEMO_MODE="false",
+                  SECRET_KEY="only-for-tests", BASE_URL="http://testserver", SMTP_HOST="127.0.0.1", SMTP_PORT="1")
+
+import pytest
+from alembic.command import upgrade
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.db import create_database, engine
+from app.core.security import login_limiter
+from app.main import app
+from app.models import Base
+from app.services import accounts
+
+PASSWORD = "a-test-password"
+
+
+class Browser(TestClient):
+    """A test client that sends the form token by itself, like a real page would."""
+
+    csrf = ""
+
+    def act(self, path: str, data: dict | None = None, **options):
+        options["headers"] = {"referer": "http://testserver/people", **options.get("headers", {})}
+        return self.post(path, data={"csrf": self.csrf, **(data or {})}, **options)
+
+    def enter(self, email: str = "admin@test.local") -> "Browser":
+        assert self.post("/login", data={"email": email, "password": PASSWORD}).status_code == 200
+        self.csrf = re.search(r'name="csrf" value="([^"]+)"', self.get("/settings").text)[1]
+        return self
+
+
+@pytest.fixture(scope="session", autouse=True)
+def schema():
+    create_database()
+    with engine().begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+    upgrade(Config("alembic.ini"), "head")
+
+
+@pytest.fixture(autouse=True)
+def clean():
+    login_limiter.failures.clear()
+    with engine().begin() as connection:
+        names = ", ".join(table.name for table in Base.metadata.sorted_tables)
+        connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture
+def db():
+    with Session(engine(), expire_on_commit=False) as session:
+        yield session
+
+
+@pytest.fixture
+def visitor():
+    return Browser(app)
+
+
+@pytest.fixture
+def admin(db):
+    accounts.create_user(db, "Admin", "admin@test.local", PASSWORD, "admin")
+    return Browser(app).enter()
+
+
+@pytest.fixture
+def editor(admin, db):
+    accounts.create_user(db, "Editor", "editor@test.local", PASSWORD, "editor")
+    return Browser(app).enter("editor@test.local")

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Campaigns") }}{% endblock %}
+{% block content %}
+<div class="topo"><div><h1>{{ t("Campaigns") }}</h1><p class="soft">{{ t("Create a survey, send it, and follow who has answered.") }}</p></div><a class="b p" href="/campaigns/new">{{ ui.icon("plus") }}{{ t("New campaign") }}</a></div>
+<section class="c espaco"><form class="busca" role="search"><input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="{{ t('Title or description') }}" aria-label="{{ t('Search campaigns') }}"><button class="b" aria-label="{{ t('Search') }}">{{ ui.icon("search") }}</button></form>
+{% for campaign, invited, answered, questions in rows %}
+<div class="camp"><div class="cresce"><a href="/campaigns/{{ campaign.id }}">{{ campaign.title }}</a><p class="small soft">{{ t("1 question") if questions == 1 else t("{n} questions", n=questions) }}, {{ t("anonymous") if campaign.anonymous else t("with names") }}{% if campaign.opened_on %}, {{ day(campaign.opened_on) }}{% endif %}</p></div>
+{{ ui.status(campaign, t) }}
+<div>{% if campaign.status == "draft" %}<p class="small soft">{{ t("Not sent yet") }}</p>{% else %}<p class="small soft">{{ t("{answered} of {invited} answered", answered=answered, invited=invited) }}</p>{% endif %}{{ ui.progress(answered, invited) }}</div>
+{% if campaign.status == "draft" %}<a class="b" href="/campaigns/{{ campaign.id }}/edit">{{ ui.icon("pencil") }}{{ t("Edit") }}</a>{% elif campaign.status == "closed" or not campaign.anonymous %}<a class="b" href="/campaigns/{{ campaign.id }}/results">{{ ui.icon("chart-dots") }}{{ t("Results") }}</a>{% else %}<a class="b" href="/campaigns/{{ campaign.id }}">{{ ui.icon("eye") }}{{ t("Follow") }}</a>{% endif %}</div>
+{% else %}<div class="vazio">{{ ui.icon("send") }}<p>{{ t("No campaign matches this search.") if q else t("No campaigns yet. Create the first one.") }}</p></div>{% endfor %}
+{% if pages > 1 %}<nav class="paginas" aria-label="{{ t('Pages') }}">{% if current > 1 %}<a class="b" href="{{ link(current - 1) }}">{{ t("Previous") }}</a>{% endif %}<span class="small">{{ t("Page {page} of {pages}", page=current, pages=pages) }}</span>{% if current < pages %}<a class="b" href="{{ link(current + 1) }}">{{ t("Next") }}</a>{% endif %}</nav>{% endif %}
+</section>
+{% endblock %}

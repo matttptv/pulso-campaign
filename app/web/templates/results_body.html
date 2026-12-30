@@ -1,0 +1,22 @@
+<div id="painel" data-url="{{ data_url }}" aria-busy="true"><p class="vazio">{{ t("Calculating…") }}</p></div>
+<div id="dica" aria-hidden="true"></div>
+<script type="application/json" id="textos">{{ {
+"everyone": t("Everyone"), "filter": t("Filter by group"), "locked": t("Fewer than 5 answers: hidden to protect anonymity"),
+"few": t("Too few answers to show"), "fewText": t("Anonymous results need at least 5 answers."), "noneText": t("Nobody has answered yet."),
+"leftOut": t("{n} answers from very small groups are left out of the scores, so nobody can be identified."),
+"nps": t("Net promoter score"), "npsScale": t("From −100 to +100"), "mean": t("Average score"), "meanScale": t("From 1 to 5"),
+"above": t("{n} points above the previous campaign"), "below": t("{n} points below the previous campaign"), "same": t("Same as the previous campaign"),
+"margin": t("95% interval: {low} to {high}"), "noMargin": t("The margin of error needs at least 10 answers"),
+"low": t("unhappy"), "middle": t("neutral"), "high": t("happy"),
+"spreadTitle": t("How the average score spreads"), "dots": t("Each dot is one person."), "bars": t("Number of people at each score."),
+"person": t("Score {score}: 1 person"), "people": t("Score {score}: {n} people"),
+"rate": t("Response rate"), "ofPeople": t("{answered} of {invited} people"), "average": t("Average score"), "between": t("95% interval: {low} to {high}"),
+"median": t("Median"), "medianText": t("Half scored this or higher"), "spread": t("Spread"), "close": t("Opinions are fairly close"), "divided": t("Opinions are divided"),
+"heatmap": t("Where each group stands"), "heatmapText": t("Average from 1 to 5. Darker is better."), "method": t("Permutation test, 4,999 rounds, Holm correction"),
+"drivers": t("What moves with the score"), "driversText": t("Correlation of each topic with the score. It shows what goes together, not what causes it."), "driversFew": t("This needs at least 20 answers."),
+"overTime": t("Score over time"), "overTimeText": t("Copies of this campaign, oldest first"), "overTimeOne": t("Duplicate this campaign next time to see the score change here."),
+"daily": t("Answers by day"), "dailyText": t("Total received"), "answers": t("{label}: {n} answers"),
+"comments": t("What people wrote"), "allThemes": t("All"), "noComments": t("No comments here."), "hiddenComments": t("Comments are not split by group in anonymous results. Choose Everyone to read them."),
+"more": t("Show more"), "lowScore": t("Low score"), "middleScore": t("Middle score"), "highScore": t("High score"), "error": t("The results could not be loaded. Try again."),
+"themes": {"Workload": t("Workload"), "Growth": t("Growth"), "Leadership": t("Leadership"), "Tools": t("Tools"), "Communication": t("Communication"), "Pay": t("Pay"), "Team": t("Team"), "Service": t("Service"), "Other": t("Other")}
+}|tojson }}</script>

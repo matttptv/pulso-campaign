@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.title }}{% endblock %}
+{% block content %}
+<p><a href="/campaigns">{{ t("Back to campaigns") }}</a></p>
+<div class="topo"><div><p class="sobre">{{ ui.status(campaign, t) }} <span class="small soft">{{ t("{start} to {end}", start=day(campaign.opened_on, False), end=day(campaign.closed_on or campaign.closes_on)) }}, {{ t("anonymous") if campaign.anonymous else t("with names") }}</span></p><h1>{{ campaign.title }}</h1><p class="soft">{{ campaign.description }}</p></div>
+<div class="acoes"><form method="post" action="/campaigns/{{ campaign.id }}/duplicate">{{ ui.csrf(session) }}<button class="b">{{ ui.icon("copy") }}{{ t("Duplicate") }}</button></form>
+{% if campaign.status == "closed" or not campaign.anonymous %}<a class="b p" href="/campaigns/{{ campaign.id }}/results">{{ ui.icon("chart-dots") }}{{ t("See results") }}</a>{% endif %}</div></div>
+<div class="grade espaco">
+<section class="c c4 azul"><h2>{{ t("Response rate") }}</h2><p class="grande">{{ (100 * answered / invited)|round|int if invited else 0 }}%</p><p>{{ t("{answered} of {invited} answered", answered=answered, invited=invited) }}</p>
+{% if campaign.anonymous and campaign.status == "open" %}<p class="small">{{ t("Results appear after closing, so nobody can link a new answer to a person.") }}</p>{% endif %}</section>
+<section class="c c4"><h2>{{ t("By group") }}</h2>{% for row in counts %}<div class="barra-grupo"><div class="topo"><span>{{ row.name }}</span><span class="soft small">{{ t("{answered} of {invited}", answered=row.answered, invited=row.invited) }}</span></div>{{ ui.progress(row.answered, row.invited) }}</div>{% endfor %}</section>
+<section class="c c4"><h2>{{ t("Emails") }}</h2><dl><div><dt>{{ t("Sent") }}</dt><dd>{{ states.get("sent", 0) }}</dd></div><div><dt>{{ t("Waiting") }}</dt><dd>{{ states.get("pending", 0) }}</dd></div><div><dt>{{ t("Failed") }}</dt><dd>{{ states.get("failed", 0) }}</dd></div></dl>
+{% if campaign.status == "open" %}<div class="acoes empilhar">
+{% if states.get("failed") or states.get("pending") %}<form method="post" action="/campaigns/{{ campaign.id }}/retry">{{ ui.csrf(session) }}<button class="b largo">{{ ui.icon("refresh") }}{{ t("Try missing emails again") }}</button></form>{% endif %}
+{% if answered < invited %}<form method="post" action="/campaigns/{{ campaign.id }}/remind" data-calmo="1" data-confirma="{{ t('Send a reminder?') }}" data-detalhe="{{ t('It goes only to people who have not answered. One reminder per day.') }}" data-botao="{{ t('Send reminder') }}">{{ ui.csrf(session) }}<button class="b largo" {% if campaign.reminded_on == today %}disabled{% endif %}>{{ ui.icon("mail") }}{{ t("Reminder sent today") if campaign.reminded_on == today else t("Send reminder") }}</button></form>{% endif %}
+<form method="post" action="/campaigns/{{ campaign.id }}/close" data-confirma="{{ t('Close this campaign?') }}" data-detalhe="{{ t('Nobody else will be able to answer, and it cannot be reopened.') }}" data-botao="{{ t('Close campaign') }}">{{ ui.csrf(session) }}<button class="b perigo largo">{{ ui.icon("lock") }}{{ t("Close campaign") }}</button></form></div>
+{% else %}<div class="acoes empilhar"><form method="post" action="/campaigns/{{ campaign.id }}/delete" data-confirma="{{ t('Delete this campaign?') }}" data-detalhe="{{ t('All its answers and results are erased for good.') }}" data-botao="{{ t('Delete campaign') }}">{{ ui.csrf(session) }}<button class="b perigo largo">{{ ui.icon("trash") }}{{ t("Delete campaign") }}</button></form></div>{% endif %}</section>
+{% if invitations %}<section class="c"><h2>{{ t("People") }}</h2>{% for invitation in invitations %}<div class="linha"><div class="cresce"><b>{{ invitation.person.name if invitation.person else t("Deleted person") }}</b><p class="small soft">{{ invitation.group_name }}{% if invitation.person %}, {{ invitation.person.email }}{% endif %}</p></div>
+{% if invitation.responded %}<span class="chip">{{ ui.icon("check") }}{{ t("Answered") }}</span>{% elif invitation.email_status == "failed" %}<span class="chip prog">{{ t("Email failed") }}</span>{% else %}<span class="chip off">{{ t("Not yet") }}</span>{% endif %}
+{% if campaign.status == "open" and not invitation.responded and not invitation.revoked %}<button class="b" data-copia="{{ mail_link(invitation) }}" data-copiado="{{ t('Copied') }}">{{ ui.icon("copy") }}<span>{{ t("Copy link") }}</span></button>{% endif %}</div>{% endfor %}</section>{% endif %}
+</div>
+{% endblock %}

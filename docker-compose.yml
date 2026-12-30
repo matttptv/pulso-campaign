@@ -1,0 +1,22 @@
+name: pulso
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pulso
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run "python scripts/setup_env.py" first}
+      POSTGRES_DB: pulso
+    ports: ["127.0.0.1:5435:5432"]
+    volumes: ["dados:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulso"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mail:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
+volumes:
+  dados:

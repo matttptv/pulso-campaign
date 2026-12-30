@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} | Pulso</title>
+<link rel="icon" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/css/pulso.css">
+<script src="/static/js/app.js" defer></script>
+{% block head %}{% endblock %}
+</head>
+{% import "macros.html" as ui %}
+{% block document %}{% endblock %}
+</html>
