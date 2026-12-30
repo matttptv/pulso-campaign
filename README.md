@@ -2,6 +2,8 @@
 
 Survey campaigns for staff or clients, with a results page that tells real differences from chance.
 
+**[Open the live demo](https://pulso-surveys.onrender.com)** and choose **Explore the demo**. No account needed. It runs on a free server that sleeps when nobody is using it, so the first visit can take about a minute.
+
 ![Results page](docs/images/results.jpg)
 
 You write the questions, choose the groups, and each person gets an email with their own link. When the campaign closes, Pulso shows the score with its margin of error, points out a group only when the evidence supports it, and hides any result that could identify someone.
