@@ -42,6 +42,7 @@ def test_sign_up_refuses_bad_data(tour, monkeypatch):
     Browser(app).sign_up("taken@example.com")
     good = {"name": "Aoife", "email": "new@example.com", "password": PASSWORD}
     for change, message in (({"email": "Taken@example.com"}, "already has an account"), ({"email": "nope"}, "email"),
+                            ({"email": "visitor@demo.example"}, "already has an account"),
                             ({"password": "short"}, "at least 10"), ({"name": " "}, "Name")):
         page = Browser(app).post("/signup", data=good | change)
         assert page.status_code == 400 and message in page.text and 'action="/signup"' in page.text

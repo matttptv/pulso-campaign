@@ -2,6 +2,7 @@ import secrets
 from datetime import timedelta
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import Error
@@ -56,7 +57,11 @@ def create_user(db: Session, name: str, email: str, password: str, role: str) ->
     if db.scalar(select(User.id).where(User.email == user.email)):
         raise Error("This email already has an account.")
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise Error("This email already has an account.") from None
     return user
 
 

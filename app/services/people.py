@@ -85,6 +85,14 @@ def delete_person(db: Session, person_id: int) -> None:
 
 def import_csv(db: Session, content: bytes) -> tuple[int, int]:
     """Adds or updates people from name, email and group columns. One bad line stops everything."""
+    try:
+        return _import(db, content)
+    except (csv.Error, IntegrityError):
+        db.rollback()
+        raise Error("The file could not be read. Nothing was imported.") from None
+
+
+def _import(db: Session, content: bytes) -> tuple[int, int]:
     if len(content) > 1_000_000:
         raise Error("The file can have up to 1 MB.")
     try:

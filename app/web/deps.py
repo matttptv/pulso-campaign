@@ -44,12 +44,12 @@ def logged_in(request: Request, db: Session = Depends(get_db)) -> LoginSession:
 
 
 def editor(request: Request, session: LoginSession = Depends(logged_in),
-           form: FormData = Depends(form_data)) -> LoginSession:
+           form: FormData = Depends(form_data), db: Session = Depends(get_db)) -> LoginSession:
     """Every change goes through here: valid form token and an account that may write."""
     if not secrets.compare_digest(str(form.get("csrf", "")).encode(), session.csrf.encode()):
         raise Error("This page expired. Load it again and repeat.", 403)
     if request.state.area:
-        visits.changing(request.state.area)
+        visits.changing(db, request.state.area)
     return session
 
 
@@ -57,6 +57,12 @@ def admin(session: LoginSession = Depends(editor)) -> LoginSession:
     if session.user.role != "admin":
         raise Error("Only administrators can do this.", 403)
     return session
+
+
+def client_address(request: Request) -> str:
+    """On Render the visitor's address comes in a header that its network always overwrites."""
+    seen = request.headers.get("cf-connecting-ip") if settings().hosted_database else None
+    return seen or (request.client.host if request.client else "")
 
 
 def language(request: Request) -> str:

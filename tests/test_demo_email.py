@@ -64,6 +64,8 @@ def test_a_real_person_gets_the_email_and_answers(tour, inbox):
     assert inbox[0]["subject"] == "Opinião"
     link = re.search(r"http://testserver(/r/visit_\S+)", inbox[0]["text"])[1]
     assert link in inbox[0]["html"] and "Opinião" in Browser(app).get(link).text
+    tour.act(f"{path}/simulate")
+    assert "Opinião" in Browser(app).get(link).text and "already" not in Browser(app).get(link).text, "keeps their turn"
     tour.act(f"{path}/remind")
     assert len(inbox) == 2 and "Reminder" in inbox[1]["subject"]
 
@@ -74,4 +76,4 @@ def test_failures_and_the_daily_limit(tour, inbox, monkeypatch):
     monkeypatch.setattr(mailer, "DEMO_LIMIT", 2)
     tour.act(f"{path}/retry")
     tour.act(f"{path}/retry")
-    assert len(inbox) == 2
+    assert len(inbox) == 2 and "Try missing emails again" in tour.get(path).text

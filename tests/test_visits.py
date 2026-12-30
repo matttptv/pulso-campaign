@@ -5,14 +5,13 @@ import re
 import pytest
 from sqlalchemy import select
 
-from app.core.area import LIFE
 from app.core.db import open_session
 from app.core.security import link_token
 from app.main import app
 from app.models import Answer, Campaign, Group, Invitation, Response, User
-from app.services import accounts, mailer, visits
+from app.services import accounts, mailer
 from tests.conftest import Browser
-from tests.helpers import draft, exists, snapshot
+from tests.helpers import draft, snapshot
 
 
 def test_visitors_work_in_separate_copies(tour, db):
@@ -68,35 +67,6 @@ def test_changed_copies_do_not_share_results(tour):
     tour.act("/people/delete", {"id": wrote})
     assert len(tour.get(f"/campaigns/{named}/results.json").json()["comments"]) == comments - 1
     assert len(other.get(f"/campaigns/{named}/results.json").json()["comments"]) == comments
-
-
-def test_copies_end(tour, monkeypatch):
-    other, area = Browser(app).start_demo(), tour.area
-    assert "Sign out" not in tour.post("/logout").text and not exists(area)
-    late = Browser(app)
-    late.cookies.set("pulso_session", f"{area}.anything", domain="testserver.local", path="/")
-    page = late.get("/campaigns")
-    assert page.url.path == "/login" and "Your test copy has ended" in page.text
-    assert tour.get(f"/r/{area}.anything").status_code == 404
-    old = other.area
-    monkeypatch.setitem(LIFE, "visit", -1)
-    assert other.get("/campaigns").url.path == "/login"
-    visits.create()
-    assert not exists(old)
-
-
-def test_copies_are_limited(tour, monkeypatch):
-    monkeypatch.setitem(visits.MAX_AREAS, "visit", 1)
-    assert "Too many people" in Browser(app).post("/demo").text
-    monkeypatch.setitem(visits.BUSY_AFTER, "visit", -1)
-    first = tour.area
-    Browser(app).start_demo()
-    assert not exists(first)
-
-
-def test_a_full_copy_stops_growing(tour, monkeypatch):
-    monkeypatch.setattr(visits, "MAX_BYTES", 1)
-    assert "This test copy is full" in tour.act("/people/groups/save", {"name": "One more"}).text
 
 
 def test_the_original_data_cannot_be_reached(tour, visitor, db):

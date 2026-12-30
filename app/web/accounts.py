@@ -1,3 +1,5 @@
+import contextlib
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,7 +14,20 @@ from app.core.security import login_limiter
 from app.models import LoginSession, User
 from app.services import accounts, visits
 from app.services.text import number
-from app.web.deps import COOKIE, admin, back, cookie, current_session, editor, form_data, go, language, logged_in, render
+from app.web.deps import (
+    COOKIE,
+    admin,
+    back,
+    client_address,
+    cookie,
+    current_session,
+    editor,
+    form_data,
+    go,
+    language,
+    logged_in,
+    render,
+)
 
 router = APIRouter()
 
@@ -40,7 +55,7 @@ def login_page(request: Request, db: Session = Depends(get_db)):
 @router.post("/login")
 def log_in(request: Request, form: FormData = Depends(form_data)):
     email = str(form.get("email", ""))
-    address = request.client.host if request.client else ""
+    address = client_address(request)
     try:
         area = visits.find_account(email) if settings().demo_mode else None
         with open_session(area) as db:
@@ -69,7 +84,7 @@ def signup_page(request: Request, db: Session = Depends(get_db)):
 def sign_up(request: Request, form: FormData = Depends(form_data)):
     """Whoever creates an account in the demo is the administrator of their own fictional company."""
     name, email = str(form.get("name", "")), str(form.get("email", ""))
-    key = f"signup:{request.client.host if request.client else ''}"
+    key = f"signup:{client_address(request)}"
     try:
         login_limiter.check(key)
         token = visits.create(accounts.new_user(name, email, str(form.get("password", "")), "admin"))
@@ -83,7 +98,10 @@ def sign_up(request: Request, form: FormData = Depends(form_data)):
 
 
 @router.post("/demo", dependencies=[Depends(demo_only)])
-def enter_demo():
+def enter_demo(request: Request):
+    key = f"demo:{client_address(request)}"
+    login_limiter.check(key)
+    login_limiter.fail(key)
     response = go("/campaigns")
     cookie(response, COOKIE, visits.create(), LIFE["visit"])
     return response
@@ -93,7 +111,8 @@ def enter_demo():
 def log_out(request: Request, session: LoginSession = Depends(logged_in), db: Session = Depends(get_db)):
     accounts.log_out(db, session)
     if request.state.area and kind_of(request.state.area) == "visit":
-        visits.erase(request.state.area)
+        with contextlib.suppress(Error):  # still in use: it is erased when it expires
+            visits.erase(request.state.area)
     response = go("/login")
     response.delete_cookie(COOKIE)
     return response
@@ -124,7 +143,7 @@ def change_password(session: LoginSession = Depends(editor), form: FormData = De
 @router.post("/settings/users")
 def create_user(session: LoginSession = Depends(admin), form: FormData = Depends(form_data),
                 db: Session = Depends(get_db)):
-    if settings().demo_mode and visits.find_account(str(form.get("email", ""))):
+    if settings().demo_mode and visits.find_account(str(form.get("email", "")), db):
         raise Error("This email already has an account.")
     accounts.create_user(db, form.get("name"), form.get("email"), str(form.get("password", "")), str(form.get("role")))
     return go("/settings", "User created.")

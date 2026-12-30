@@ -82,7 +82,7 @@ def read_questions(raw: object) -> list[dict]:
         items = json.loads(str(raw))
         items = [{"kind": i["kind"], "text": i["text"], "required": bool(i["required"]), "options": list(i["options"])}
                  for i in items]
-    except (ValueError, TypeError, KeyError):
+    except (ValueError, TypeError, KeyError, RecursionError):
         raise Error("The questions could not be read. Load the page again.") from None
     if not 1 <= len(items) <= 30:
         raise Error("Add between 1 and 30 questions.")

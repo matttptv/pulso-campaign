@@ -27,6 +27,7 @@ from app.models import (
     User,
 )
 from app.services.campaigns import find, waiting
+from app.services.mailer import fictional
 
 VISITOR = "visitor@demo.example"
 MAX_AGE = timedelta(days=8)
@@ -200,9 +201,15 @@ def _answer(db: Session, rng: np.random.Generator, campaign: Campaign, group: st
             db.add(answer)
 
 
+def _missing(campaign: Campaign):
+    """Who can be answered for. People who really got the email keep their own turn."""
+    condition = waiting(campaign.id)
+    return condition & fictional if settings().mail_webhook else condition
+
+
 def one_per_group(db: Session, campaign: Campaign) -> list[Invitation]:
     """Someone who has not answered yet in each group, so a visitor can answer in their place."""
-    return list(db.scalars(select(Invitation).where(waiting(campaign.id)).distinct(Invitation.group_name)
+    return list(db.scalars(select(Invitation).where(_missing(campaign)).distinct(Invitation.group_name)
                            .order_by(Invitation.group_name, Invitation.id).limit(6)))
 
 
@@ -211,9 +218,9 @@ def fill(db: Session, campaign_id: object) -> int:
     campaign = find(db, campaign_id, lock=True)
     if campaign.status != "open":
         raise Error("This survey is closed.", 409)
-    missing = list(db.scalars(select(Invitation).where(waiting(campaign.id)).limit(500)))
+    missing = list(db.scalars(select(Invitation).where(_missing(campaign)).limit(500)))
     if not missing:
-        raise Error("Everyone has already answered.")
+        raise Error("No fictional person is left to answer.")
     rng = np.random.default_rng()
     chosen = [missing[i] for i in rng.permutation(len(missing))[:max(5, round(len(missing) * 0.85))]]
     unhappy = str(rng.choice(sorted({invitation.group_name for invitation in missing})))

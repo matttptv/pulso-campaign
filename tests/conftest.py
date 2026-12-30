@@ -102,4 +102,5 @@ def tour(visitor, db, monkeypatch):
     assert demo.seed(db) and not demo.seed(db)
     yield visitor.start_demo()
     with engine().begin() as connection:
-        visits._drop(connection, visits._areas(connection))
+        for area in visits._areas(connection):
+            visits._drop(connection, area)

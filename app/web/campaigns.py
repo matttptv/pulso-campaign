@@ -71,8 +71,9 @@ def save(request: Request, session: LoginSession = Depends(editor), form: FormDa
             values["field"] = t("Question {position}", position=values["field"])
         try:
             questions = campaigns.json.loads(data.get("questions", "[]"))
-        except ValueError:
+        except (ValueError, RecursionError):
             questions = []
+        questions = [q for q in questions if isinstance(q, dict)] if isinstance(questions, list) else []
         draft = {"id": data.get("id", ""), "title": data.get("title", ""), "description": data.get("description", ""),
                  "language": data.get("language"), "anonymous": data.get("anonymous") == "1", "groups": data["groups"],
                  "closes_on": data.get("closes_on", ""), "questions": questions}

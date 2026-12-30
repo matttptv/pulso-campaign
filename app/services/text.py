@@ -6,7 +6,9 @@ EMAIL = re.compile(r"[^@\s,;<>\"]+@[^@\s,;<>\"]+\.[^@\s,;<>\"]+")
 
 
 def clean(value: object, label: str, limit: int) -> str:
-    text = " ".join(value.replace("\x00", "").split()) if isinstance(value, str) else ""
+    # Half characters, possible inside JSON, cannot be saved.
+    value = value.encode("utf-8", "ignore").decode() if isinstance(value, str) else ""
+    text = " ".join(value.replace("\x00", "").split())
     if not text:
         raise Error("Fill in: {field}.", field=label)
     if len(text) > limit:

@@ -2,6 +2,7 @@
 
 from sqlalchemy import Connection, select, text
 from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateIndex, CreateTable
 
@@ -31,31 +32,37 @@ def create(owner: User | None = None) -> str:
         with Session(connection.execution_options(schema_translate_map={None: area})) as db:
             user = owner or db.scalar(select(User).where(User.role == "visitor"))
             db.add(user)
-            db.flush()
+            try:
+                db.flush()
+            except IntegrityError:
+                raise Error("This email already has an account.") from None
             token = accounts.start_session(db, user)
     versions[area] = 0
     return f"{area}.{token}"
 
 
-def find_account(email: str) -> str | None:
-    """The area where this email can sign in."""
-    with engine().begin() as connection:
-        connection.execute(text("SELECT pg_advisory_xact_lock_shared(2026)"))  # nothing is erased while we look
-        return _with_account(connection, email.strip().lower())
+def find_account(email: str, db: Session | None = None) -> str | None:
+    """The area where this email can sign in. Inside a request, pass its session to use a single connection."""
+    if not db:
+        with Session(engine()) as own:
+            return find_account(email, own)
+    connection = db.connection()
+    connection.execute(text("SELECT pg_advisory_xact_lock_shared(2026)"))  # nothing is erased while we look
+    return _with_account(connection, email.strip().lower())
 
 
 def erase(area: str) -> None:
     with engine().begin() as connection:
         connection.execute(text("SELECT pg_advisory_xact_lock(2026)"))
-        _drop(connection, [area])
+        if not _drop(connection, area):
+            raise Error("Something is still being sent or saved. Try again in a minute.", 409)
 
 
-def changing(area: str) -> None:
+def changing(db: Session, area: str) -> None:
     """Called before every change."""
     versions[area] = versions.get(area, 1) + 1
-    with engine().connect() as connection:
-        size = connection.scalar(text("SELECT sum(pg_total_relation_size(oid)) FROM pg_class WHERE relkind = 'r' "
-                                      "AND relnamespace = to_regnamespace(:area)"), {"area": area})
+    size = db.scalar(text("SELECT sum(pg_total_relation_size(oid)) FROM pg_class WHERE relkind = 'r' "
+                          "AND relnamespace = to_regnamespace(:area)"), {"area": area})
     if (size or 0) > MAX_BYTES:
         raise Error("This test copy is full. Leave and start a new one.", 429)
 
@@ -85,15 +92,22 @@ def _make_room(connection: Connection, kind: str) -> None:
             if kind == "acct":
                 raise Error("No room for new accounts today. You can still try it without an account.", 503)
             raise Error("Too many people are trying the demo right now. Try again in a few minutes.", 503)
-        old.append(alive[0])
-    _drop(connection, old)
+        old.insert(0, alive[0])
+    # A few at a time: erasing dozens at once can use up the locks the database allows.
+    for area in old[:10]:
+        _drop(connection, area)
 
 
-def _drop(connection: Connection, areas: list[str]) -> None:
-    if areas:
-        _run(connection, "SET LOCAL lock_timeout = '5s';" + ";".join(f'DROP SCHEMA IF EXISTS "{a}" CASCADE' for a in areas))
-    for area in areas:
-        versions.pop(area, None)
+def _drop(connection: Connection, area: str) -> bool:
+    """Gives up on an area someone is still using. It is erased later, when it expires."""
+    try:
+        with connection.begin_nested():
+            connection.execute(text("SET LOCAL lock_timeout = '2s'"))
+            connection.execute(text(f'DROP SCHEMA IF EXISTS "{area}" CASCADE'))
+    except OperationalError:
+        return False
+    versions.pop(area, None)
+    return True
 
 
 def _copy_script(area: str) -> str:

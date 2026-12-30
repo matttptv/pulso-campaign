@@ -7,6 +7,7 @@ import time
 from collections import defaultdict, deque
 from email.message import EmailMessage
 from html import escape
+from http.client import HTTPException
 from urllib.request import Request, urlopen
 
 from sqlalchemy import select, true, update
@@ -74,6 +75,8 @@ def connect() -> smtplib.SMTP:
 class Outbox:
     """Keeps one connection for the whole batch and gives up after three connection failures in a row."""
 
+    full = False
+
     def __init__(self) -> None:
         self.server: smtplib.SMTP | None = None
         self.failures = 0
@@ -106,11 +109,13 @@ class Webhook:
     def __init__(self, area: str) -> None:
         self.recent = demo_sent[area]
 
-    def send(self, message: EmailMessage) -> bool:
+    @property
+    def full(self) -> bool:
         while self.recent and self.recent[0] < time.monotonic() - 86400:
             self.recent.popleft()
-        if len(self.recent) >= DEMO_LIMIT:
-            return False
+        return len(self.recent) >= DEMO_LIMIT
+
+    def send(self, message: EmailMessage) -> bool:
         self.recent.append(time.monotonic())
         body = {"to": message["To"], "subject": message["Subject"],
                 "text": message.get_body(("plain",)).get_content(), "html": message.get_body(("html",)).get_content()}
@@ -119,7 +124,7 @@ class Webhook:
         try:
             with urlopen(request, timeout=30) as response:  # noqa: S310
                 return response.read(100).strip() == b"sent"
-        except OSError as error:
+        except (OSError, HTTPException) as error:
             log.warning("Email not sent: %s", type(error).__name__)
             return False
 
@@ -147,6 +152,12 @@ def deliver(campaign_id: int, reminder: bool = False, area: str | None = None) -
     outbox = Webhook(area) if settings().demo_mode else Outbox()
     with open_session(area) as db:
         for identifier in db.scalars(select(Invitation.id).where(condition)).all():
+            if outbox.full:
+                if not reminder:
+                    db.execute(update(Invitation).where(condition).values(email_status="failed")
+                               .execution_options(synchronize_session=False))
+                    db.commit()
+                break
             invitation = db.scalar(select(Invitation).where(Invitation.id == identifier, condition)
                                    .with_for_update(skip_locked=True))
             if invitation and invitation.person and invitation.campaign.status == "open":
