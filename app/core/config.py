@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_tls: bool = False
+    # Address of scripts/gmail_sender.gs. The hosted demo sends through it, since free hosting blocks SMTP.
+    mail_webhook: str = ""
     mail_from: str = "Pulso <surveys@example.com>"
 
     @property

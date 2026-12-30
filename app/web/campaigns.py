@@ -117,8 +117,9 @@ def send(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Depen
     campaign = campaigns.send(db, campaign_id)
     if settings().demo_mode:
         mailer.pretend(db.info["area"], campaign.id)
-        return go(f"/campaigns/{campaign.id}", "Campaign opened. The demo sends no email: answer it from this page.")
-    tasks.add_task(mailer.deliver, campaign.id)
+        if not settings().mail_webhook:
+            return go(f"/campaigns/{campaign.id}", "Campaign opened. The demo sends no email: answer it from this page.")
+    tasks.add_task(mailer.deliver, campaign.id, area=db.info["area"])
     return go(f"/campaigns/{campaign.id}", "Campaign sent. The emails are on their way.")
 
 
@@ -134,8 +135,7 @@ def simulate(campaign_id: str, session: LoginSession = Depends(editor), db: Sess
 def remind(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Depends(editor),
            db: Session = Depends(get_db)):
     campaign = campaigns.start_reminder(db, campaign_id)
-    if not settings().demo_mode:
-        tasks.add_task(mailer.deliver, campaign.id, True)
+    tasks.add_task(mailer.deliver, campaign.id, True, area=db.info["area"])
     return go(f"/campaigns/{campaign.id}", "Reminder sent to everyone who has not answered.")
 
 
@@ -145,8 +145,7 @@ def retry(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Depe
     campaign = campaigns.retry(db, campaign_id)
     if settings().demo_mode:
         mailer.pretend(db.info["area"], campaign.id)
-    else:
-        tasks.add_task(mailer.deliver, campaign.id)
+    tasks.add_task(mailer.deliver, campaign.id, area=db.info["area"])
     return go(f"/campaigns/{campaign.id}", "Trying the missing emails again.")
 
 

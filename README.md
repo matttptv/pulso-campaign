@@ -95,7 +95,7 @@ app/core        settings, database, security, translation
 
 ## Publishing the demo
 
-`render.yaml` describes a free web service on Render. It needs one value, `DATABASE_URL`, from a free Neon database. The demo creates its tables and fictional data when it starts, and renews them when they are more than eight days old. No email account is configured there, and demo mode never sends any.
+`render.yaml` describes a free web service on Render. It needs one value, `DATABASE_URL`, from a free Neon database. The demo creates its tables and fictional data when it starts, and renews them when they are more than eight days old. The fictional people never get email. To send to the real addresses a visitor adds, publish `scripts/gmail_sender.gs` in a Gmail account and save its address as `MAIL_WEBHOOK`: free hosting blocks SMTP, so the demo sends over HTTPS, up to 30 emails a day for each visitor.
 
 Each visitor works in a PostgreSQL schema of their own, copied from the fictional data in a single round trip to the database. Its name travels in the cookie and in every link created there, so a survey also opens on another device. An account keeps its copy for seven days and can sign in from any device; a quick try without an account is erased after three hours or when the visitor leaves. Nobody can reach the original data, and there are limits on how many can exist and how large each one can grow.
 

@@ -16,7 +16,7 @@
   </div>
 </aside>
 <main>
-{% if demo %}<p class="faixa">{{ ui.icon("info-circle") }}{{ t("This account is for testing, with fictional data. No email is sent, and everything is erased 7 days after you signed up.") if user.role != "visitor" else t("This copy is yours, with fictional data. Create, edit and answer: no email is sent, and it is erased after 3 hours.") }}</p>{% endif %}
+{% if demo %}<p class="faixa">{{ ui.icon("info-circle") }}{{ t("This account is for testing, with fictional data. Everything is erased 7 days after you signed up.") if user.role != "visitor" else t("This copy is yours, with fictional data. Create, edit and answer. It is erased after 3 hours.") }}</p>{% endif %}
 {{ ui.toast(message) }}
 {% block content %}{% endblock %}
 </main>

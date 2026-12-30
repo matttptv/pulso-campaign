@@ -1,4 +1,4 @@
-# Publishes the read-only demo on Render. The database is a free one from Neon.
+# Publishes the demo on Render. The database is a free one from Neon.
 services:
   - type: web
     name: pulso-surveys
@@ -16,4 +16,6 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
+        sync: false
+      - key: MAIL_WEBHOOK # optional, see scripts/gmail_sender.gs
         sync: false

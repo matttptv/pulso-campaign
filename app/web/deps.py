@@ -103,7 +103,8 @@ def render(request: Request, template: str, status: int = 200, lang: str | None 
     session = getattr(request.state, "session", None)
     response = templates.TemplateResponse(request, template, {
         "t": translator(lang), "lang": lang, "session": session, "user": session.user if session else None,
-        "demo": settings().demo_mode, "message": message,
+        "demo": settings().demo_mode,
+        "demo_emails": settings().demo_mode and bool(settings().mail_webhook), "message": message,
         "day": lambda value, year=True: show_date(value, lang, year), **context,
     }, status_code=status)
     if "flash" in request.cookies:

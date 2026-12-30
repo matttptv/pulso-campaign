@@ -1,21 +1,29 @@
 import contextlib
+import json
 import logging
 import smtplib
 import ssl
+import time
+from collections import defaultdict, deque
 from email.message import EmailMessage
 from html import escape
+from urllib.request import Request, urlopen
 
-from sqlalchemy import select, update
+from sqlalchemy import select, true, update
 from sqlalchemy.orm import object_session
 
 from app.core.config import settings
 from app.core.db import open_session
 from app.core.i18n import show_date, translator
-from app.models import Campaign, Invitation
+from app.models import Campaign, Invitation, Person
 from app.services.campaigns import waiting
 from app.services.links import address
 
 log = logging.getLogger("pulso.mail")
+DEMO_LIMIT = 30  # real emails a day for each demo visitor, so one person cannot use up the daily quota
+demo_sent: dict[str, deque] = defaultdict(deque)
+# The fictional people use .example, an ending that never has a real inbox.
+fictional = Invitation.person.has(Person.email.endswith(".example"))
 
 
 def link(invitation: Invitation) -> str:
@@ -92,22 +100,52 @@ class Outbox:
                 self.server.quit()
 
 
+class Webhook:
+    """Sends the demo's emails over HTTPS."""
+
+    def __init__(self, area: str) -> None:
+        self.recent = demo_sent[area]
+
+    def send(self, message: EmailMessage) -> bool:
+        while self.recent and self.recent[0] < time.monotonic() - 86400:
+            self.recent.popleft()
+        if len(self.recent) >= DEMO_LIMIT:
+            return False
+        self.recent.append(time.monotonic())
+        body = {"to": message["To"], "subject": message["Subject"],
+                "text": message.get_body(("plain",)).get_content(), "html": message.get_body(("html",)).get_content()}
+        request = Request(settings().mail_webhook, json.dumps(body).encode(),  # noqa: S310
+                          {"Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=30) as response:  # noqa: S310
+                return response.read(100).strip() == b"sent"
+        except OSError as error:
+            log.warning("Email not sent: %s", type(error).__name__)
+            return False
+
+    def close(self) -> None:
+        pass
+
+
 def pretend(area: str | None, campaign_id: int) -> None:
-    """The demo never sends email: it only marks the invitations as sent."""
+    """Marks the invitations of fictional people as sent, or all of them when the demo cannot send."""
+    who = fictional if settings().mail_webhook else true()
     with open_session(area) as db:
-        db.execute(update(Invitation).where(Invitation.campaign_id == campaign_id, Invitation.email_status == "pending")
-                   .values(email_status="sent"))
+        db.execute(update(Invitation).where(Invitation.campaign_id == campaign_id, Invitation.email_status == "pending", who)
+                   .values(email_status="sent").execution_options(synchronize_session=False))
         db.commit()
 
 
-def deliver(campaign_id: int, reminder: bool = False) -> None:
+def deliver(campaign_id: int, reminder: bool = False, area: str | None = None) -> None:
     """Runs in the background. Each invitation is locked while it is sent, so two runs never send it twice."""
-    if settings().demo_mode:
-        raise RuntimeError("The demo must never send email.")
     condition = waiting(campaign_id) if reminder else (
         (Invitation.campaign_id == campaign_id) & (Invitation.email_status == "pending") & ~Invitation.revoked)
-    outbox = Outbox()
-    with open_session() as db:
+    if settings().demo_mode:
+        if not settings().mail_webhook:
+            return
+        condition = condition & ~fictional
+    outbox = Webhook(area) if settings().demo_mode else Outbox()
+    with open_session(area) as db:
         for identifier in db.scalars(select(Invitation.id).where(condition)).all():
             invitation = db.scalar(select(Invitation).where(Invitation.id == identifier, condition)
                                    .with_for_update(skip_locked=True))
