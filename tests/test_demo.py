@@ -1,15 +1,19 @@
+from datetime import timedelta
+
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.core.config import settings
 from app.core.db import today
-from app.models import Campaign, Person
+from app.models import Campaign, Person, User
 from app.services import demo
+from app.web.results import demo_results
 
 
 @pytest.fixture
 def tour(visitor, db, monkeypatch):
     monkeypatch.setattr(settings(), "demo_mode", True)
+    demo_results.clear()
     assert demo.seed(db) and not demo.seed(db)
     page = visitor.post("/demo")
     assert "Demo with fictional data" in page.text
@@ -55,3 +59,18 @@ def test_language_switch(tour):
     assert page.url.path == "/people" and "Adicionar pessoa" in page.text
     assert "Preencha" not in page.text
     assert tour.get("/lang/en", headers={"referer": "https://evil.test/x"}).url.path == "/campaigns"
+
+
+def test_old_demo_data_is_renewed_but_real_data_never(tour, db, admin):
+    later = today() + timedelta(days=30)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(demo, "today", lambda: later)
+        assert not demo.seed(db), "a database with another account must be left alone"
+        db.execute(delete(User).where(User.email != demo.VISITOR))
+        db.commit()
+        patch.setattr(settings(), "demo_mode", False)
+        assert not demo.seed(db)
+        patch.setattr(settings(), "demo_mode", True)
+        assert demo.seed(db) and not demo.seed(db)
+    assert db.scalar(select(func.max(Campaign.opened_on))) == later - timedelta(days=3)
+    assert db.scalar(select(func.count()).select_from(User)) == 1

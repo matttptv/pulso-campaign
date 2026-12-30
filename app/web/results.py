@@ -5,6 +5,7 @@ from fastapi.responses import Response
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.core.i18n import translator
 from app.models import Campaign, LoginSession
@@ -14,6 +15,7 @@ from app.services.text import number
 from app.web.deps import editor, go, language, logged_in, render
 
 router = APIRouter()
+demo_results: dict[tuple[int, str, str], dict] = {}
 
 
 @router.get("/results")
@@ -42,7 +44,14 @@ def page(campaign_id: str, request: Request, session: LoginSession = Depends(log
 @router.get("/campaigns/{campaign_id}/results.json")
 def data(campaign_id: str, request: Request, group: str = "", session: LoginSession = Depends(logged_in),
          db: Session = Depends(get_db)):
-    return results.build(db, find(db, campaign_id), group, translator(language(request)))
+    campaign, lang = find(db, campaign_id), language(request)
+    if not settings().demo_mode or campaign.status != "closed":
+        return results.build(db, campaign, group, translator(lang))
+    # Demo data never changes while the server runs, and free hosting has little processing power.
+    key = (campaign.id, group, lang)
+    if key not in demo_results:
+        demo_results[key] = results.build(db, campaign, group, translator(lang))
+    return demo_results[key]
 
 
 @router.get("/campaigns/{campaign_id}/export.{kind}")

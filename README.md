@@ -6,7 +6,41 @@ Survey campaigns for staff or clients, with a results page that tells real diffe
 
 You write the questions, choose the groups, and each person gets an email with their own link. When the campaign closes, Pulso shows the score with its margin of error, points out a group only when the evidence supports it, and hides any result that could identify someone.
 
-## Try it
+## Where it comes from
+
+During my internship, my manager asked me to build a system to send surveys to staff and clients and collect their answers. I built the first version on my own with JavaScript: Node.js, Express, EJS pages and SQL Server.
+
+It worked, but looking back I can see what I did not know yet. It listed answers one by one and gave a single approval rate, so nobody could tell a real problem from a bad day. So I went back to the same idea in my own time and rebuilt it from zero, with the experience I have gained since then. The code, the design and the data model are all new.
+
+| | Internship version | Pulso |
+| --- | --- | --- |
+| Results | One answer after another, one approval rate | Margins of error, group comparison, change over time |
+| Anonymity | Every answer shown with name and email | Chosen for each campaign, with protection for small groups |
+| Questions | Score from 1 to 5, with a comment | Recommendation, score, multiple choice and free text |
+| Stack | Node.js, Express, SQL Server | Python, FastAPI, PostgreSQL, pandas, SciPy |
+| Automated tests | None | Statistics, privacy, email and access rules |
+
+**Results, before and after**
+
+| Before | After |
+| --- | --- |
+| ![Old results page](docs/images/before/results.jpg) | ![New results page](docs/images/analysis.jpg) |
+
+**Campaigns, before and after**
+
+| Before | After |
+| --- | --- |
+| ![Old campaign list](docs/images/before/campaigns.jpg) | ![New campaign list](docs/images/campaigns.jpg) |
+
+**Answering, before and after**
+
+| Before | After |
+| --- | --- |
+| ![Old survey form](docs/images/before/survey.jpg) | ![New survey form](docs/images/survey.jpg) |
+
+The "before" images are the original pages with invented data. The company's name and logo were removed.
+
+## Run it on your computer
 
 You need Docker and Python 3.12 or newer.
 
@@ -21,7 +55,7 @@ python -m app.cli demo
 
 Open http://localhost:8011 and choose **Explore the demo**. The company, its people and every answer are fictional, and visitors cannot change anything.
 
-For the real system run `python -m app.cli start`. It asks for the first administrator and opens on http://localhost:8010. While developing, no email leaves your computer: Mailpit shows them all at http://localhost:8025. To send for real, fill in the `SMTP_` lines in `.env`.
+For the real system run `python -m app.cli start`. It asks for the first administrator and opens on http://localhost:8012. While developing, no email leaves your computer: Mailpit shows them all at http://localhost:8025. To send for real, fill in the `SMTP_` lines in `.env`.
 
 ## What it does
 
@@ -56,6 +90,10 @@ app/services    the rules: campaigns, answers, email, results, exports
 app/web         routes, templates, styles and scripts
 app/core        settings, database, security, translation
 ```
+
+## Publishing the demo
+
+`render.yaml` describes a free web service on Render. It needs one value, `DATABASE_URL`, from a free Neon database. The demo creates its tables and fictional data when it starts, and renews them when they are more than eight days old. No email account is configured there, and demo mode never sends any.
 
 ## Tests
 

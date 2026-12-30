@@ -19,7 +19,8 @@ from app.models import LoginSession
 from app.services import accounts
 
 HERE = Path(__file__).parent
-COOKIE = "pulso_session"
+# Cookies are shared between ports, so the demo needs its own name to run beside the real system.
+COOKIE = "pulso_session_demo" if settings().demo_mode else "pulso_session"
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.trim_blocks = templates.env.lstrip_blocks = True
 

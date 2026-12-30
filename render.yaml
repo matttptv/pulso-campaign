@@ -1,0 +1,19 @@
+# Publishes the read-only demo on Render. The database is a free one from Neon.
+services:
+  - type: web
+    name: pulso-surveys
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -e .
+    startCommand: python -m app.cli demo
+    healthCheckPath: /login
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: HOST
+        value: 0.0.0.0
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

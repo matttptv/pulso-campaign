@@ -2,7 +2,8 @@ import os
 import re
 
 os.environ.update(DB_NAME=f"pulso_test_{os.environ.get('SUITE', 'all')}", DEMO_MODE="false",
-                  SECRET_KEY="only-for-tests", BASE_URL="http://testserver", SMTP_HOST="127.0.0.1", SMTP_PORT="1")
+                  SECRET_KEY="only-for-tests", BASE_URL="http://testserver", SMTP_HOST="127.0.0.1", SMTP_PORT="1",
+                  SMTP_USER="", SMTP_PASSWORD="", SMTP_TLS="false")
 
 import pytest
 from alembic.command import upgrade

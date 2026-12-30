@@ -2,19 +2,24 @@ from functools import lru_cache
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    db_password: str
+    # A hosting service gives one address for the whole database. It replaces the db_ fields.
+    hosted_database: str = Field("", validation_alias="DATABASE_URL")
+    db_password: str = ""
     db_host: str = "127.0.0.1"
     db_port: int = 5435
     db_user: str = "pulso"
     db_name: str = "pulso"
     secret_key: str
-    base_url: str = "http://localhost:8010"
+    base_url: str = "http://localhost:8012"
+    host: str = "127.0.0.1"
+    port: int | None = None
     timezone: str = "Europe/Dublin"
     demo_mode: bool = False
     smtp_host: str = "127.0.0.1"
@@ -30,6 +35,8 @@ class Settings(BaseSettings):
         return f"{self.db_name}_demo" if self.demo_mode else self.db_name
 
     def database_url(self, name: str | None = None) -> str:
+        if self.hosted_database:
+            return "postgresql+psycopg://" + self.hosted_database.split("://", 1)[1]
         password = quote(self.db_password, safe="")
         return f"postgresql+psycopg://{self.db_user}:{password}@{self.db_host}:{self.db_port}/{name or self.database}"
 

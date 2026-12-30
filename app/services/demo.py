@@ -8,10 +8,12 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.db import today
 from app.core.security import digest, hash_password, link_token
 from app.models import (
     Answer,
+    Base,
     Campaign,
     CampaignGroup,
     CampaignSeries,
@@ -23,6 +25,9 @@ from app.models import (
     Response,
     User,
 )
+
+VISITOR = "visitor@demo.example"
+MAX_AGE = timedelta(days=8)
 
 FIRST = ["Aoife", "Ciarán", "Niamh", "Seán", "Orla", "Declan", "Saoirse", "Eoin", "Maeve", "Pádraig", "Róisín", "Conor", "Ana", "Bruno", "Carla", "Diego", "Marta", "Tomasz", "Elena", "Kofi", "Priya", "Liam", "Grace", "Omar", "Yuki", "Ingrid", "Pavel", "Chloe", "Hugo", "Zanele"]
 LAST = ["Murphy", "Byrne", "Walsh", "O'Connor", "Doyle", "Kelly", "Santos", "Lima", "Costa", "Nowak", "Kowalska", "Mensah", "Patel", "Rossi", "Larsen", "Tanaka", "Novak", "Dubois", "Moreau", "Dlamini"]
@@ -52,11 +57,17 @@ CLIENT_COMMENTS = {
 
 
 def seed(db: Session) -> bool:
-    """Returns False, touching nothing, when the database already has people in it."""
+    """Returns False, touching nothing, when the database already has people in it.
+    Demo data older than MAX_AGE is written again, so its dates never look abandoned."""
     if db.scalar(select(func.count()).select_from(Person)):
-        return False
+        newest = db.scalar(select(func.max(Campaign.opened_on)))
+        only_visitor = db.scalars(select(User.email)).all() == [VISITOR]
+        if not (settings().demo_mode and only_visitor and newest and newest < today() - MAX_AGE):
+            return False
+        for table in reversed(Base.metadata.sorted_tables):
+            db.execute(table.delete())
     rng = np.random.default_rng(2026)
-    db.add(User(name="Visitor", email="visitor@demo.example", role="visitor",
+    db.add(User(name="Visitor", email=VISITOR, role="visitor",
                 password_hash=hash_password(secrets.token_urlsafe(32))))
     names = _names(rng)
     groups = {name: _group(db, name, size, names, "pulso-demo.example") for name, size in STAFF.items()}
