@@ -4,7 +4,7 @@ services:
     name: pulso-surveys
     runtime: python
     plan: free
-    region: frankfurt
+    region: virginia # the closest to the database, which is in São Paulo
     buildCommand: pip install -e .
     startCommand: python -m app.cli demo
     healthCheckPath: /login

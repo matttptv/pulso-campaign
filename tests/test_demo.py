@@ -1,10 +1,10 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, event, func, select
 
 from app.core.config import settings
-from app.core.db import today
+from app.core.db import engine, today
 from app.models import Campaign, Person, User
 from app.services import demo
 from app.web.results import demo_results
@@ -74,3 +74,19 @@ def test_old_demo_data_is_renewed_but_real_data_never(tour, db, admin):
         assert demo.seed(db) and not demo.seed(db)
     assert db.scalar(select(func.max(Campaign.opened_on))) == later - timedelta(days=3)
     assert db.scalar(select(func.count()).select_from(User)) == 1
+
+
+def test_results_read_all_options_at_once(tour, db):
+    """One query for each question would make the page slow with a distant database."""
+    campaign = db.scalars(select(Campaign).where(Campaign.status == "closed").order_by(Campaign.opened_on.desc())).first()
+    queries = []
+
+    def count(connection, cursor, statement, *_):
+        queries.append(statement)
+
+    event.listen(engine(), "before_cursor_execute", count)
+    try:
+        assert tour.get(f"/campaigns/{campaign.id}/results.json").status_code == 200
+    finally:
+        event.remove(engine(), "before_cursor_execute", count)
+    assert 0 < len(queries) <= 30

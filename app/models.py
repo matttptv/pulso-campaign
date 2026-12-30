@@ -111,7 +111,7 @@ class Question(Base):
     text: Mapped[str] = mapped_column(String(300))
     required: Mapped[bool]
     options: Mapped[list["QuestionOption"]] = relationship(
-        order_by="QuestionOption.position", cascade="all, delete-orphan", passive_deletes=True
+        lazy="selectin", order_by="QuestionOption.position", cascade="all, delete-orphan", passive_deletes=True
     )
 
 
