@@ -2,7 +2,7 @@
 
 Survey campaigns for staff or clients, with a results page that tells real differences from chance.
 
-**[Open the live demo](https://pulso-surveys.onrender.com)** and choose **Explore the demo**. No account needed. It runs on a free server that sleeps when nobody is using it, so the first visit can take about a minute.
+**[Open the live demo](https://pulso-surveys.onrender.com)** and press **Start the demo**. No account needed: you get your own temporary copy of a fictional company, where you can create a campaign, answer it and read the results. It runs on a free server that sleeps when nobody is using it, so the first visit can take about a minute.
 
 ![Results page](docs/images/results.jpg)
 
@@ -55,7 +55,7 @@ docker compose up -d --wait
 python -m app.cli demo
 ```
 
-Open http://localhost:8011 and choose **Explore the demo**. The company, its people and every answer are fictional, and visitors cannot change anything.
+Open http://localhost:8011 and press **Start the demo**. The company, its people and every answer are fictional.
 
 For the real system run `python -m app.cli start`. It asks for the first administrator and opens on http://localhost:8012. While developing, no email leaves your computer: Mailpit shows them all at http://localhost:8025. To send for real, fill in the `SMTP_` lines in `.env`.
 
@@ -96,6 +96,8 @@ app/core        settings, database, security, translation
 ## Publishing the demo
 
 `render.yaml` describes a free web service on Render. It needs one value, `DATABASE_URL`, from a free Neon database. The demo creates its tables and fictional data when it starts, and renews them when they are more than eight days old. No email account is configured there, and demo mode never sends any.
+
+Each visitor works in a PostgreSQL schema of their own, copied from the fictional data in a single round trip to the database. Its name travels in the cookie and in every link created there, so a survey also opens on another device. Copies are erased after three hours or when the visitor leaves, and there are limits on how many can exist and how large each one can grow.
 
 ## Tests
 

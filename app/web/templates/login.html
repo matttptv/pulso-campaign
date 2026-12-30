@@ -11,19 +11,18 @@
 <main>
   <div class="topo-direita">{{ ui.languages(lang) }}</div>
   <div class="cartao">
-  <h2>{{ t("Sign in") }}</h2>
+  <h2>{{ t("Try it yourself") if demo else t("Sign in") }}</h2>
   {{ ui.toast(message) }}
   {% if demo %}
-  <form method="post" action="/demo"><button class="b p largo">{{ ui.icon("player-play") }}{{ t("Explore the demo") }}</button></form>
-  <p class="soft small">{{ t("No account needed. The company and its answers are fictional.") }}</p>
-  <details><summary>{{ t("Sign in with an account") }}</summary>
-  {% endif %}
+  <form method="post" action="/demo"><button class="b p largo">{{ ui.icon("player-play") }}{{ t("Start the demo") }}</button></form>
+  <p class="soft small">{{ t("No account needed. You get your own copy of a fictional company, where you can change everything. No email is sent, and the copy is erased after 3 hours.") }}</p>
+  {% else %}
   <form method="post" action="/login" class="campos">
-    <label>{{ t("Email") }}<input type="email" name="email" value="{{ email }}" maxlength="254" autocomplete="username" required {% if not demo %}autofocus{% endif %}></label>
+    <label>{{ t("Email") }}<input type="email" name="email" value="{{ email }}" maxlength="254" autocomplete="username" required autofocus></label>
     <label>{{ t("Password") }}<input type="password" name="password" maxlength="200" autocomplete="current-password" required></label>
-    <button class="b {{ '' if demo else 'p' }} largo">{{ t("Sign in") }}</button>
+    <button class="b p largo">{{ t("Sign in") }}</button>
   </form>
-  {% if demo %}</details>{% endif %}
+  {% endif %}
   </div>
 </main>
 </body>

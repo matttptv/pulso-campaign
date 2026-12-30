@@ -5,11 +5,12 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import numpy as np
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import today
+from app.core.errors import Error
 from app.core.security import digest, hash_password, link_token
 from app.models import (
     Answer,
@@ -25,6 +26,7 @@ from app.models import (
     Response,
     User,
 )
+from app.services.campaigns import find, waiting
 
 VISITOR = "visitor@demo.example"
 MAX_AGE = timedelta(days=8)
@@ -48,6 +50,13 @@ COMMENTS = {
     "high": ["My manager asks for our opinion before changing targets.", "The training budget made a real difference.",
              "Great team, we help each other.", "The new software saves me an hour a day.",
              "I was promoted this year and felt supported.", "Clear goals, and meetings that end on time."],
+}
+COMMENTS_PT = {
+    "low": ["O trabalho aumentou e a equipe continua do mesmo tamanho.", "Os avisos chegam tarde demais.",
+            "Falta treinamento para as novas tarefas.", "É difícil conseguir uma conversa com o gestor."],
+    "middle": ["Bons colegas. O salário poderia ser revisto.", "No geral está bom, mas as prioridades mudam muito.",
+               "Mais aviso antes das reuniões, por favor."],
+    "high": ["Ótima equipe, todos se ajudam.", "As metas são claras.", "O treinamento deste ano fez diferença."],
 }
 CLIENT_COMMENTS = {
     "low": ["The delivery was a week late and nobody told us.", "It took three calls to solve a simple problem."],
@@ -189,3 +198,47 @@ def _answer(db: Session, rng: np.random.Generator, campaign: Campaign, group: st
                     continue
                 answer.text = str(pool.pop())
             db.add(answer)
+
+
+def one_per_group(db: Session, campaign: Campaign) -> list[Invitation]:
+    """Someone who has not answered yet in each group, so a visitor can answer in their place."""
+    return list(db.scalars(select(Invitation).where(waiting(campaign.id)).distinct(Invitation.group_name)
+                           .order_by(Invitation.group_name, Invitation.id).limit(6)))
+
+
+def fill(db: Session, campaign_id: object) -> int:
+    """Invents answers for most of the people still missing, since the demo sends no email to anyone."""
+    campaign = find(db, campaign_id, lock=True)
+    if campaign.status != "open":
+        raise Error("This survey is closed.", 409)
+    missing = list(db.scalars(select(Invitation).where(waiting(campaign.id)).limit(500)))
+    if not missing:
+        raise Error("Everyone has already answered.")
+    rng = np.random.default_rng()
+    chosen = [missing[i] for i in rng.permutation(len(missing))[:max(5, round(len(missing) * 0.85))]]
+    unhappy = str(rng.choice(sorted({invitation.group_name for invitation in missing})))
+    comments = COMMENTS_PT if campaign.language == "pt" else COMMENTS
+    answers = []
+    for invitation in chosen:
+        mood = rng.normal(-0.9 if invitation.group_name == unhappy else 0.2, 0.6)
+        response = Response(id=uuid4(), campaign_id=campaign.id, group_name=invitation.group_name, answered_on=today(),
+                            invitation_id=None if campaign.anonymous else invitation.id)
+        db.add(response)
+        for question in campaign.questions:
+            if not question.required and rng.random() > (0.3 if question.kind == "text" else 0.85):
+                continue
+            answer = Answer(response_id=response.id, question_id=question.id)
+            if question.kind == "recommend":
+                answer.number = int(np.clip(round(7.8 + 1.7 * mood + rng.normal(0, 1)), 0, 10))
+            elif question.kind == "scale":
+                answer.number = int(np.clip(round(3.8 + mood + rng.normal(0, 0.7)), 1, 5))
+            elif question.kind == "choice":
+                answer.option_id = question.options[int(rng.integers(len(question.options)))].id
+            else:
+                answer.text = str(rng.choice(comments["low" if mood < -0.5 else "middle" if mood < 0.4 else "high"]))
+            answers.append(answer)
+    db.flush()
+    db.add_all(answers)
+    db.execute(update(Invitation).where(Invitation.id.in_([i.id for i in chosen])).values(responded=True))
+    db.commit()
+    return len(chosen)

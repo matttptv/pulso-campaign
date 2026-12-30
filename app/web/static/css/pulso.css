@@ -217,7 +217,7 @@ dd { margin: 0; font-weight: 600; text-align: right; }
 .kpis b { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; display: block; }
 .rolar { overflow-x: auto; }
 table { width: 100%; border-collapse: separate; border-spacing: 3px; margin-top: 12px; }
-thead th { font-weight: 500; font-size: 13px; color: var(--soft); padding: 4px; overflow-wrap: anywhere; min-width: 74px; }
+thead th { font-weight: 500; font-size: 13px; color: var(--soft); padding: 4px; overflow-wrap: break-word; min-width: 74px; }
 tbody th { text-align: left; font-weight: 400; min-width: 150px; padding-right: 10px; }
 td { text-align: center; border-radius: 6px; padding: 10px 4px; font-weight: 600; }
 td.oculto { background: repeating-linear-gradient(45deg, #eef2f8 0 5px, #fff 5px 10px); color: var(--soft); } td .i { width: 16px; height: 16px; vertical-align: middle; }

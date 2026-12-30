@@ -3,10 +3,12 @@
 {% block content %}
 <h1>{{ t("Settings") }}</h1>
 <div class="grade espaco">
-<section class="c c4"><h2>{{ t("Your password") }}</h2><form method="post" action="/settings/password" class="campos">{{ ui.csrf(session) }}
+{% if demo %}<section class="c c4"><h2>{{ t("Your test copy") }}</h2><p class="soft">{{ t("Nobody else can see or change it. It is erased after 3 hours, or now if you prefer.") }}</p>
+<form method="post" action="/logout" class="espaco"><button class="b perigo">{{ ui.icon("trash") }}{{ t("Erase and leave") }}</button></form></section>
+{% else %}<section class="c c4"><h2>{{ t("Your password") }}</h2><form method="post" action="/settings/password" class="campos">{{ ui.csrf(session) }}
 <label>{{ t("Current password") }}<input type="password" name="current" maxlength="200" autocomplete="current-password" required></label>
 <label>{{ t("New password") }}<input type="password" name="new" minlength="10" maxlength="200" autocomplete="new-password" required></label>
-<p class="small soft">{{ t("At least 10 characters.") }}</p><button class="b p">{{ t("Change password") }}</button></form></section>
+<p class="small soft">{{ t("At least 10 characters.") }}</p><button class="b p">{{ t("Change password") }}</button></form></section>{% endif %}
 {% if user.role == "admin" %}
 <section class="c c8"><div class="topo"><h2>{{ t("Users") }}</h2><button class="b" data-dialogo="usuario">{{ ui.icon("user-plus") }}{{ t("Add user") }}</button></div>
 {% for item in users %}<div class="linha"><span class="av claro" aria-hidden="true">{{ item.name[:1]|upper }}</span><div class="cresce"><b>{{ item.name }}</b><p class="small soft">{{ item.email }}</p></div>

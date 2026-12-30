@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.core.errors import Error
 from app.core.i18n import translator
@@ -9,7 +10,14 @@ from app.services import responses
 from app.services.campaigns import close_due
 from app.web.deps import form_data, render
 
-router = APIRouter()
+
+def reachable(request: Request) -> None:
+    """In the demo only visitors' copies can be answered, never the original data they are made from."""
+    if settings().demo_mode and not request.state.area:
+        raise Error("This link is not valid.", 404)
+
+
+router = APIRouter(dependencies=[Depends(reachable)])
 
 
 @router.get("/r/{token}")

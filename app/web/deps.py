@@ -16,7 +16,7 @@ from app.core.db import get_db
 from app.core.errors import Error, LoginRequired
 from app.core.i18n import LANGUAGES, show_date, translator
 from app.models import LoginSession
-from app.services import accounts
+from app.services import accounts, visits
 
 HERE = Path(__file__).parent
 # Cookies are shared between ports, so the demo needs its own name to run beside the real system.
@@ -29,20 +29,27 @@ async def form_data(request: Request) -> FormData:
     return await request.form(max_files=1, max_fields=2000)
 
 
+def current_session(request: Request, db: Session) -> LoginSession | None:
+    if settings().demo_mode and not request.state.area:
+        return None  # the original fictional data is only a mould: nobody works in it
+    return accounts.find_session(db, request.cookies.get(COOKIE))
+
+
 def logged_in(request: Request, db: Session = Depends(get_db)) -> LoginSession:
-    session = accounts.find_session(db, request.cookies.get(COOKIE))
+    session = current_session(request, db)
     if not session:
         raise LoginRequired
     request.state.session = session
     return session
 
 
-def editor(session: LoginSession = Depends(logged_in), form: FormData = Depends(form_data)) -> LoginSession:
+def editor(request: Request, session: LoginSession = Depends(logged_in),
+           form: FormData = Depends(form_data)) -> LoginSession:
     """Every change goes through here: valid form token and an account that may write."""
     if not secrets.compare_digest(str(form.get("csrf", "")).encode(), session.csrf.encode()):
         raise Error("This page expired. Load it again and repeat.", 403)
-    if session.user.role == "visitor":
-        raise Error("The demo is read-only, so nothing was changed.", 403)
+    if request.state.area:
+        visits.changing(request.state.area)
     return session
 
 

@@ -5,21 +5,21 @@ import ssl
 from email.message import EmailMessage
 from html import escape
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import select, update
+from sqlalchemy.orm import object_session
 
 from app.core.config import settings
-from app.core.db import engine
+from app.core.db import open_session
 from app.core.i18n import show_date, translator
-from app.core.security import link_token
 from app.models import Campaign, Invitation
 from app.services.campaigns import waiting
+from app.services.links import address
 
 log = logging.getLogger("pulso.mail")
 
 
 def link(invitation: Invitation) -> str:
-    return f"{settings().base_url.rstrip('/')}/r/{link_token('invitation', str(invitation.id))}"
+    return address(object_session(invitation), "r", "invitation", invitation.id)
 
 
 def compose(campaign: Campaign, invitation: Invitation, reminder: bool) -> EmailMessage:
@@ -71,8 +71,6 @@ class Outbox:
         self.failures = 0
 
     def send(self, message: EmailMessage) -> bool:
-        if settings().demo_mode:
-            return True
         if self.failures >= 3:
             return False
         try:
@@ -94,12 +92,22 @@ class Outbox:
                 self.server.quit()
 
 
+def pretend(area: str | None, campaign_id: int) -> None:
+    """The demo never sends email: it only marks the invitations as sent."""
+    with open_session(area) as db:
+        db.execute(update(Invitation).where(Invitation.campaign_id == campaign_id, Invitation.email_status == "pending")
+                   .values(email_status="sent"))
+        db.commit()
+
+
 def deliver(campaign_id: int, reminder: bool = False) -> None:
     """Runs in the background. Each invitation is locked while it is sent, so two runs never send it twice."""
+    if settings().demo_mode:
+        raise RuntimeError("The demo must never send email.")
     condition = waiting(campaign_id) if reminder else (
         (Invitation.campaign_id == campaign_id) & (Invitation.email_status == "pending") & ~Invitation.revoked)
     outbox = Outbox()
-    with Session(engine(), expire_on_commit=False) as db:
+    with open_session() as db:
         for identifier in db.scalars(select(Invitation.id).where(condition)).all():
             invitation = db.scalar(select(Invitation).where(Invitation.id == identifier, condition)
                                    .with_for_update(skip_locked=True))

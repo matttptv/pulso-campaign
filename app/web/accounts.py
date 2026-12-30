@@ -3,14 +3,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
+from app.core.area import LIFE
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.errors import Error
 from app.core.i18n import LANGUAGES, translator
 from app.models import LoginSession, User
-from app.services import accounts
+from app.services import accounts, visits
 from app.services.text import number
-from app.web.deps import COOKIE, admin, back, cookie, editor, form_data, go, language, logged_in, render
+from app.web.deps import COOKIE, admin, back, cookie, current_session, editor, form_data, go, language, logged_in, render
 
 router = APIRouter()
 
@@ -30,7 +31,7 @@ def change_language(code: str, request: Request):
 
 @router.get("/login")
 def login_page(request: Request, db: Session = Depends(get_db)):
-    if accounts.find_session(db, request.cookies.get(COOKIE)):
+    if current_session(request, db):
         return go("/campaigns")
     return render(request, "login.html", email="")
 
@@ -50,18 +51,19 @@ def log_in(request: Request, form: FormData = Depends(form_data), db: Session = 
 
 
 @router.post("/demo")
-def enter_demo(db: Session = Depends(get_db)):
-    visitor = db.scalar(select(User).where(User.role == "visitor", User.active)) if settings().demo_mode else None
-    if not visitor:
+def enter_demo():
+    if not settings().demo_mode:
         raise Error("Page not found.", 404)
     response = go("/campaigns")
-    cookie(response, COOKIE, accounts.start_session(db, visitor), int(accounts.SESSION_LIFE.total_seconds()))
+    cookie(response, COOKIE, visits.create(), LIFE)
     return response
 
 
 @router.post("/logout")
-def log_out(session: LoginSession = Depends(logged_in), db: Session = Depends(get_db)):
+def log_out(request: Request, session: LoginSession = Depends(logged_in), db: Session = Depends(get_db)):
     accounts.log_out(db, session)
+    if request.state.area:
+        visits.erase(request.state.area)
     response = go("/login")
     response.delete_cookie(COOKIE)
     return response

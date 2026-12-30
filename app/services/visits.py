@@ -1,0 +1,89 @@
+"""Creates, limits and erases the areas of demo visitors."""
+
+from sqlalchemy import Connection, select, text
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateIndex, CreateTable
+
+from app.core.area import LIFE, NAME, age, new_name
+from app.core.db import engine, open_session
+from app.core.errors import Error
+from app.models import Base, LoginSession, User
+from app.services import accounts
+
+MAX_AREAS = 25
+MAX_BYTES = 6_000_000
+BUSY_AFTER = 1800  # when every place is taken, areas older than this give way to new visitors
+
+# Counts the changes in each area. Untouched areas are identical, so they can share calculated results.
+versions: dict[str, int] = {}
+
+
+def create() -> str:
+    """Copies the fictional data and returns the visitor's cookie."""
+    area = new_name()
+    with engine().begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(2026)"))
+        _make_room(connection)
+        _run(connection, _copy_script(area))
+    versions[area] = 0
+    with open_session(area) as db:
+        return f"{area}.{accounts.start_session(db, db.scalar(select(User).where(User.role == 'visitor')))}"
+
+
+def erase(area: str) -> None:
+    with engine().begin() as connection:
+        _drop(connection, [area])
+
+
+def changing(area: str) -> None:
+    """Called before every change."""
+    versions[area] = versions.get(area, 1) + 1
+    with engine().connect() as connection:
+        size = connection.scalar(text("SELECT sum(pg_total_relation_size(oid)) FROM pg_class WHERE relkind = 'r' "
+                                      "AND relnamespace = to_regnamespace(:area)"), {"area": area})
+    if (size or 0) > MAX_BYTES:
+        raise Error("This test copy is full. Leave and start a new one.", 429)
+
+
+def _areas(connection: Connection) -> list[str]:
+    names = connection.scalars(text("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'visit%' ORDER BY nspname"))
+    return [name for name in names if NAME.fullmatch(name)]
+
+
+def _make_room(connection: Connection) -> None:
+    areas = _areas(connection)
+    old = [area for area in areas if age(area) > LIFE]
+    alive = areas[len(old):]
+    if len(alive) >= MAX_AREAS:
+        if age(alive[0]) < BUSY_AFTER:
+            raise Error("Too many people are trying the demo right now. Try again in a few minutes.", 503)
+        old.append(alive[0])
+    _drop(connection, old)
+
+
+def _drop(connection: Connection, areas: list[str]) -> None:
+    if areas:
+        _run(connection, "SET LOCAL lock_timeout = '5s';" + ";".join(f'DROP SCHEMA IF EXISTS "{a}" CASCADE' for a in areas))
+    for area in areas:
+        versions.pop(area, None)
+
+
+def _copy_script(area: str) -> str:
+    """One script, so a distant database is reached once instead of a hundred times."""
+    dialect, script = postgresql.dialect(), [f'CREATE SCHEMA "{area}"', f'SET LOCAL search_path TO "{area}"']
+    for table in Base.metadata.sorted_tables:
+        script.append(str(CreateTable(table).compile(dialect=dialect)))
+        script += [str(CreateIndex(index).compile(dialect=dialect)) for index in table.indexes]
+        if table is LoginSession.__table__:
+            continue
+        columns = ", ".join(f'"{column.name}"' for column in table.columns)
+        script.append(f'INSERT INTO "{table.name}" ({columns}) SELECT {columns} FROM public."{table.name}"')  # noqa: S608
+        if table.autoincrement_column is not None:
+            script.append(f"SELECT setval(pg_get_serial_sequence('{table.name}', 'id'), max(id)) FROM \"{table.name}\"")  # noqa: S608
+    return ";\n".join(script)
+
+
+def _run(connection: Connection, script: str) -> None:
+    """Several statements at once need the driver itself: SQLAlchemy would prepare them as one."""
+    with connection.connection.cursor() as cursor:
+        cursor.execute(script)

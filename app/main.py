@@ -4,13 +4,16 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from psycopg.errors import UndefinedTable
+from sqlalchemy.exc import ProgrammingError
 from starlette.exceptions import HTTPException
 
+from app.core.area import area_of
 from app.core.config import settings
-from app.core.errors import Error, LoginRequired
+from app.core.errors import Error, LoginRequired, VisitOver
 from app.core.i18n import translator
 from app.web import accounts, campaigns, people, public, results
-from app.web.deps import HERE, back, flash, go, language, render
+from app.web.deps import COOKIE, HERE, back, flash, go, language, render
 
 log = logging.getLogger("pulso")
 MAX_BODY = 2_000_000
@@ -29,6 +32,7 @@ for module in (accounts, campaigns, people, public, results):
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
+    request.state.area = area_of(request.url.path, request.cookies.get(COOKIE))
     if request.method == "POST":
         origin = request.headers.get("origin")
         if origin and urlsplit(origin).netloc != request.headers.get("host"):
@@ -48,6 +52,23 @@ async def protect(request: Request, call_next):
 @app.exception_handler(LoginRequired)
 def login_required(request: Request, _: LoginRequired):
     return go("/login")
+
+
+@app.exception_handler(VisitOver)
+def visit_over(request: Request, _: Exception):
+    if request.url.path.startswith(("/r/", "/s/")) or request.url.path.endswith(".json"):
+        return known_error(request, Error("This test copy has ended.", 404))
+    response = go("/login", "Your test copy has ended. You can start a new one.")
+    response.delete_cookie(COOKIE)
+    return response
+
+
+@app.exception_handler(ProgrammingError)
+def missing_table(request: Request, error: ProgrammingError):
+    """An area can also be erased while its visitor is still around."""
+    if request.state.area and isinstance(error.orig, UndefinedTable):
+        return visit_over(request, error)
+    return unexpected(request, error)
 
 
 @app.exception_handler(Error)

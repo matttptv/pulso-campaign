@@ -30,7 +30,8 @@ def check_password(password: str, hashed: str | None) -> bool:
 
 
 def digest(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
+    """In the demo, the visitor's area comes before a dot and is not part of the secret."""
+    return hashlib.sha256(token.rpartition(".")[2].encode()).hexdigest()
 
 
 def link_token(purpose: str, nonce: str) -> str:

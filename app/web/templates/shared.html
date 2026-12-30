@@ -4,6 +4,7 @@
 {% block document %}
 <body class="compartilhada"><main>
 <div class="topo"><span class="marca">{{ ui.logo() }}Pulso</span>{{ ui.languages(lang) }}</div>
+{% if demo %}<p class="faixa espaco">{{ ui.icon("info-circle") }}{{ t("Fictional results from a demo.") }}</p>{% endif %}
 <div class="espaco"><p class="small soft">{{ t("{start} to {end}", start=day(campaign.opened_on, False), end=day(campaign.closed_on)) }}</p><h1>{{ campaign.title }}</h1><p class="soft">{{ campaign.description }}</p></div>
 {% include "results_body.html" %}
 </main></body>

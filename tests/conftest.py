@@ -12,11 +12,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.db import create_database, engine
 from app.core.security import login_limiter
 from app.main import app
 from app.models import Base
-from app.services import accounts
+from app.services import accounts, demo, visits
+from app.web.results import demo_results
 
 PASSWORD = "a-test-password"
 
@@ -29,6 +31,15 @@ class Browser(TestClient):
     def act(self, path: str, data: dict | None = None, **options):
         options["headers"] = {"referer": "http://testserver/people", **options.get("headers", {})}
         return self.post(path, data={"csrf": self.csrf, **(data or {})}, **options)
+
+    def start_demo(self) -> "Browser":
+        assert "This copy is yours" in self.post("/demo").text
+        self.csrf = re.search(r'name="csrf" value="([^"]+)"', self.get("/campaigns/1").text)[1]
+        return self
+
+    @property
+    def area(self) -> str:
+        return self.cookies["pulso_session"].partition(".")[0]
 
     def enter(self, email: str = "admin@test.local") -> "Browser":
         assert self.post("/login", data={"email": email, "password": PASSWORD}).status_code == 200
@@ -73,3 +84,13 @@ def admin(db):
 def editor(admin, db):
     accounts.create_user(db, "Editor", "editor@test.local", PASSWORD, "editor")
     return Browser(app).enter("editor@test.local")
+
+
+@pytest.fixture
+def tour(visitor, db, monkeypatch):
+    monkeypatch.setattr(settings(), "demo_mode", True)
+    demo_results.clear()
+    assert demo.seed(db) and not demo.seed(db)
+    yield visitor.start_demo()
+    with engine().begin() as connection:
+        visits._drop(connection, visits._areas(connection))

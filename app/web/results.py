@@ -9,13 +9,13 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.core.i18n import translator
 from app.models import Campaign, LoginSession
-from app.services import export, results, sharing
+from app.services import export, results, sharing, visits
 from app.services.campaigns import close_due, find
 from app.services.text import number
 from app.web.deps import editor, go, language, logged_in, render
 
 router = APIRouter()
-demo_results: dict[tuple[int, str, str], dict] = {}
+demo_results: dict[tuple, dict] = {}
 
 
 @router.get("/results")
@@ -47,9 +47,13 @@ def data(campaign_id: str, request: Request, group: str = "", session: LoginSess
     campaign, lang = find(db, campaign_id), language(request)
     if not settings().demo_mode or campaign.status != "closed":
         return results.build(db, campaign, group, translator(lang))
-    # Demo data never changes while the server runs, and free hosting has little processing power.
-    key = (campaign.id, group, lang)
+    # Free hosting has little processing power. Copies nobody has changed yet share the same results.
+    area = request.state.area
+    version = visits.versions.setdefault(area, 1)
+    key = (area if version else "", version, campaign.id, group, lang)
     if key not in demo_results:
+        if len(demo_results) > 300:
+            demo_results.clear()
         demo_results[key] = results.build(db, campaign, group, translator(lang))
     return demo_results[key]
 

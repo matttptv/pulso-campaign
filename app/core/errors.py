@@ -8,3 +8,7 @@ class Error(Exception):
 
 class LoginRequired(Exception):
     pass
+
+
+class VisitOver(Exception):
+    """The demo visitor's area was erased."""

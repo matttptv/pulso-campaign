@@ -6,11 +6,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
+from app.core.config import settings
 from app.core.db import get_db, today
 from app.core.errors import Error
 from app.core.i18n import translator
 from app.models import Invitation, LoginSession
-from app.services import campaigns, mailer, people
+from app.services import campaigns, demo, mailer, people
 from app.services.text import number
 from app.web.deps import editor, form_data, go, language, logged_in, render
 
@@ -97,9 +98,10 @@ def follow(campaign_id: str, request: Request, session: LoginSession = Depends(l
         select(Invitation).where(Invitation.campaign_id == campaign.id).options(selectinload(Invitation.person))
         .order_by(Invitation.group_name, Invitation.id)).all()
     counts = campaigns.participation(db, campaign)
+    try_links = demo.one_per_group(db, campaign) if settings().demo_mode and campaign.status == "open" else []
     return render(request, "follow.html", campaign=campaign, counts=counts, states=states, invitations=invitations,
                   invited=sum(c.invited for c in counts), answered=sum(c.answered for c in counts), today=today(),
-                  mail_link=mailer.link, page="campaigns")
+                  mail_link=mailer.link, try_links=try_links, page="campaigns")
 
 
 @router.get("/{campaign_id}/preview")
@@ -113,15 +115,27 @@ def preview(campaign_id: str, request: Request, session: LoginSession = Depends(
 def send(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Depends(editor),
          db: Session = Depends(get_db)):
     campaign = campaigns.send(db, campaign_id)
+    if settings().demo_mode:
+        mailer.pretend(db.info["area"], campaign.id)
+        return go(f"/campaigns/{campaign.id}", "Campaign opened. The demo sends no email: answer it from this page.")
     tasks.add_task(mailer.deliver, campaign.id)
     return go(f"/campaigns/{campaign.id}", "Campaign sent. The emails are on their way.")
+
+
+@router.post("/{campaign_id}/simulate")
+def simulate(campaign_id: str, session: LoginSession = Depends(editor), db: Session = Depends(get_db)):
+    if not settings().demo_mode:
+        raise Error("Page not found.", 404)
+    count = demo.fill(db, campaign_id)
+    return go(f"/campaigns/{number(campaign_id)}", "{count} fictional answers added.", count=count)
 
 
 @router.post("/{campaign_id}/remind")
 def remind(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Depends(editor),
            db: Session = Depends(get_db)):
     campaign = campaigns.start_reminder(db, campaign_id)
-    tasks.add_task(mailer.deliver, campaign.id, True)
+    if not settings().demo_mode:
+        tasks.add_task(mailer.deliver, campaign.id, True)
     return go(f"/campaigns/{campaign.id}", "Reminder sent to everyone who has not answered.")
 
 
@@ -129,7 +143,10 @@ def remind(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Dep
 def retry(campaign_id: str, tasks: BackgroundTasks, session: LoginSession = Depends(editor),
           db: Session = Depends(get_db)):
     campaign = campaigns.retry(db, campaign_id)
-    tasks.add_task(mailer.deliver, campaign.id)
+    if settings().demo_mode:
+        mailer.pretend(db.info["area"], campaign.id)
+    else:
+        tasks.add_task(mailer.deliver, campaign.id)
     return go(f"/campaigns/{campaign.id}", "Trying the missing emails again.")
 
 

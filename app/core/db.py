@@ -5,8 +5,11 @@ from functools import lru_cache
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
+from app.core import area as areas
 from app.core.config import settings
+from app.core.errors import VisitOver
 
 
 @lru_cache
@@ -16,8 +19,16 @@ def engine() -> Engine:
     return create_engine(settings().database_url(), pool_pre_ping=True, connect_args=options)
 
 
-def get_db() -> Iterator[Session]:
-    with Session(engine(), expire_on_commit=False) as db:
+def open_session(area: str | None = None) -> Session:
+    bind = engine().execution_options(schema_translate_map={None: area}) if area else engine()
+    return Session(bind, expire_on_commit=False, info={"area": area})
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    area = request.state.area
+    if area and areas.age(area) > areas.LIFE:
+        raise VisitOver
+    with open_session(area) as db:
         yield db
 
 

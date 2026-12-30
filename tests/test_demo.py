@@ -5,19 +5,8 @@ from sqlalchemy import delete, event, func, select
 
 from app.core.config import settings
 from app.core.db import engine, today
-from app.models import Campaign, Person, User
-from app.services import demo
-from app.web.results import demo_results
-
-
-@pytest.fixture
-def tour(visitor, db, monkeypatch):
-    monkeypatch.setattr(settings(), "demo_mode", True)
-    demo_results.clear()
-    assert demo.seed(db) and not demo.seed(db)
-    page = visitor.post("/demo")
-    assert "Demo with fictional data" in page.text
-    return visitor
+from app.models import Campaign, User
+from app.services import accounts, demo
 
 
 def test_every_page_opens(tour, db):
@@ -44,16 +33,6 @@ def test_the_story_is_there(tour, db):
     assert all(c.opened_on is None or c.opened_on <= today() for c in db.scalars(select(Campaign)))
 
 
-def test_visitor_changes_nothing(tour, db):
-    import re
-    tour.csrf = re.search(r'name="csrf" value="([^"]+)"', tour.get("/settings").text)[1]
-    before = db.scalar(select(func.count()).select_from(Person))
-    for path in ("/people/delete", "/people/groups/delete", "/campaigns/1/delete", "/campaigns/1/share", "/campaigns/save",
-                 "/settings/password", "/settings/users", "/people/import"):
-        assert "read-only" in tour.act(path, {"id": 1}).text, path
-    assert db.scalar(select(func.count()).select_from(Person)) == before
-
-
 def test_language_switch(tour):
     page = tour.get("/lang/pt", headers={"referer": "http://testserver/people"})
     assert page.url.path == "/people" and "Adicionar pessoa" in page.text
@@ -61,7 +40,8 @@ def test_language_switch(tour):
     assert tour.get("/lang/en", headers={"referer": "https://evil.test/x"}).url.path == "/campaigns"
 
 
-def test_old_demo_data_is_renewed_but_real_data_never(tour, db, admin):
+def test_old_demo_data_is_renewed_but_real_data_never(tour, db):
+    accounts.create_user(db, "Admin", "admin@test.local", "a-test-password", "admin")
     later = today() + timedelta(days=30)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(demo, "today", lambda: later)
